@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T01:34:45.482Z",
+  "updatedAt": "2026-12-02T10:31:20.484Z",
   "sedes": {
     "exposicion": {
       "id": "Sede Exposición",
@@ -115,7 +115,7 @@
       "authorUrl": "https://www.google.com/maps/contrib/116689209259403334389/reviews?hl=es",
       "sede": "Sede Exposición",
       "rating": 4,
-      "date": "Hace una semana",
+      "date": "Hace 2 semanas",
       "timestampMs": 1794920801170,
       "role": "Local Guide · 12 reseñas · Google Maps",
       "text": "Valoración verificada de 4 estrellas en Google Maps (Sede Exposición).",
