@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T06:59:22.938Z",
+  "updatedAt": "2026-12-05T20:10:08.201Z",
   "sedes": {
     "exposicion": {
       "id": "Sede Exposición",
@@ -45,7 +45,7 @@
       "authorUrl": "https://www.google.com/maps/contrib/102312248817353497069/reviews?hl=es",
       "sede": "Sede Almacén",
       "rating": 5,
-      "date": "Hace un mes",
+      "date": "Hace 2 meses",
       "timestampMs": 1791209865963,
       "role": "Local Guide · 52 reseñas · Google Maps",
       "text": "Valoración verificada de 5 estrellas en Google Maps (Sede Almacén).",
@@ -103,7 +103,7 @@
       "rating": 5,
       "date": "Hace 6 años",
       "timestampMs": 1598642565560,
-      "role": "Local Guide · 240 reseñas · Google Maps",
+      "role": "Local Guide · 241 reseñas · Google Maps",
       "text": "La verdad me parecen muy profesionales y se les ve buenas personas y atienden muy bien yo llevo tres años comprando material de obra alli",
       "hasText": true
     },
