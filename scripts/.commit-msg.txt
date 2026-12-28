@@ -1,1 +1,1 @@
-style: ocultar enlaces de navegacion general en el navbar del Portal de Clientes
+style: renombrar boton y modal a Configuracion del perfil en Portal de Clientes
