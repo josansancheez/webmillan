@@ -1103,9 +1103,11 @@ try {
             $body = getJsonBody();
 
             $name = cleanText($body['name'] ?? $user['name'], 140);
-            $cif = normalizeCifDni($body['cif'] ?? $user['cif']);
+            // El cliente NO puede modificar su propio CIF/DNI (dato fiscal único e inmutable)
+            $cif = ($user['role'] === 'cliente') ? (string) $user['cif'] : normalizeCifDni($body['cif'] ?? $user['cif']);
             $address = cleanText($body['address'] ?? $user['address'], 240);
             $phone = cleanText($body['phone'] ?? '', 30);
+            $email = strtolower(cleanText($body['email'] ?? $user['email'], 160));
             $emailNotif = !empty($body['email_notifications']) ? 1 : 0;
             $sessionTimeout = cleanText($body['session_timeout'] ?? $user['session_timeout'] ?? '1w', 20);
             if (!in_array($sessionTimeout, SESSION_TIMEOUTS, true)) {
@@ -1117,17 +1119,21 @@ try {
             if (mb_strlen($name) < 2) {
                 respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos es obligatoria.'], 422);
             }
-            if (!isValidSpanishCifDni($cif)) {
+            if ($user['role'] !== 'cliente' && !isValidSpanishCifDni($cif)) {
                 respond(['ok' => false, 'error' => 'Introduce un CIF, DNI o NIE español válido (ej. 12345678A o B12345678).'], 422);
             }
             if (mb_strlen($address) < 5) {
                 respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
             }
-            if ($user['role'] === 'cliente') {
-                $dupCif = $pdo->prepare("SELECT id, name FROM users WHERE cif = ? AND id != ? AND role = 'cliente'");
-                $dupCif->execute([$cif, (int) $user['id']]);
-                if ($dupCif->fetch()) {
-                    respond(['ok' => false, 'error' => "El CIF/DNI {$cif} ya está registrado en otra cuenta de cliente."], 409);
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                respond(['ok' => false, 'error' => 'Introduce un correo electrónico válido.'], 422);
+            }
+
+            if ($email !== strtolower((string) $user['email'])) {
+                $dupEmail = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ?');
+                $dupEmail->execute([$email, (int) $user['id']]);
+                if ($dupEmail->fetch()) {
+                    respond(['ok' => false, 'error' => "El correo electrónico {$email} ya está registrado en otra cuenta."], 409);
                 }
             }
 
@@ -1135,11 +1141,15 @@ try {
                 if (strlen($newPass) < 6) {
                     respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
                 }
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ?, session_timeout = ?, theme = ?, password_hash = ?, password_set = 1 WHERE id = ?')
-                    ->execute([$name, $cif, $address, $phone, $emailNotif, $sessionTimeout, $theme, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ?, password_hash = ?, password_set = 1 WHERE id = ?')
+                    ->execute([$name, $cif, $address, $phone, $email, $emailNotif, $sessionTimeout, $theme, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
             } else {
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ?, session_timeout = ?, theme = ? WHERE id = ?')
-                    ->execute([$name, $cif, $address, $phone, $emailNotif, $sessionTimeout, $theme, (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ? WHERE id = ?')
+                    ->execute([$name, $cif, $address, $phone, $email, $emailNotif, $sessionTimeout, $theme, (int) $user['id']]);
+            }
+
+            if ($email !== strtolower((string) $user['email'])) {
+                logActivity($pdo, $user, 'Cambio de correo', "De {$user['email']} a {$email}");
             }
 
             applySessionCookiePolicy($sessionTimeout);

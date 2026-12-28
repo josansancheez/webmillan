@@ -1,1 +1,1 @@
-feat: validar unicidad estricta y formato de CIF/DNI y correo electronico para impedir clientes duplicados
+feat: permitir al cliente cambiar su correo electronico y bloquear la edicion de su CIF/DNI en Configuracion del perfil

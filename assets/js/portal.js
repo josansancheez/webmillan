@@ -1704,9 +1704,9 @@
         method: 'POST',
         body: {
           name: document.getElementById('prof-name').value.trim(),
-          cif: document.getElementById('prof-cif').value.trim(),
           address: document.getElementById('prof-address').value.trim(),
           phone: document.getElementById('prof-phone').value.trim(),
+          email: document.getElementById('prof-email').value.trim(),
           email_notifications: document.getElementById('prof-email-notif').checked,
           session_timeout: document.getElementById('prof-session-timeout').value,
           theme: document.getElementById('prof-theme').value,
@@ -1722,6 +1722,7 @@
       applyTheme(state.user.theme || 'light');
       document.getElementById('dash-user-name').textContent = state.user.name;
       document.getElementById('dash-user-company').textContent = state.user.cif ? `CIF/DNI: ${state.user.cif}` : 'Sin CIF/DNI';
+      document.getElementById('dash-user-email').textContent = state.user.email || '';
       closeModal('profile-modal');
       showToast(res.message);
     });

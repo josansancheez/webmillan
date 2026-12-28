@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228211502" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228211502" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228211502" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228211502" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228212902" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228212902" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228212902" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228212902" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228211502" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228212902" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -1224,8 +1224,8 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="prof-cif" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">CIF o DNI *</label>
-            <input id="prof-cif" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm uppercase" />
+            <label for="prof-cif" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">CIF o DNI (no modificable)</label>
+            <input id="prof-cif" type="text" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F3F4F6] text-[#71717A] text-sm uppercase font-mono cursor-not-allowed" />
           </div>
           <div>
             <label for="prof-phone" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono (opcional)</label>
@@ -1237,8 +1237,9 @@
           <input id="prof-address" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
         </div>
         <div>
-          <label for="prof-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico</label>
-          <input id="prof-email" type="email" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F3F4F6] text-[#71717A] text-sm cursor-not-allowed" />
+          <label for="prof-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico *</label>
+          <input id="prof-email" type="email" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+          <p class="text-[11px] text-[#71717A] mt-1">Puedes actualizar tu correo de acceso cuando lo necesites (no puede estar repetido en otra cuenta).</p>
         </div>
 
         <!-- Interruptor de Email Automático Opcional -->
