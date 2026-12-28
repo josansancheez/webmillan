@@ -1,1 +1,1 @@
-feat: añadir gestion avanzada de clientes, bloqueo anti-fuerza bruta, RGPD, datos transferencia, respuestas admin, modo oscuro y PWA
+style: quitar mencion a gestoria en el boton y modal de descarga ZIP
