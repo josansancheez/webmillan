@@ -1,1 +1,1 @@
-feat: añadir proteccion anti-doble-clic (withActionLock) en todos los botones y formularios del Portal de Clientes
+fix: añadir router local scripts/dev-router.php para soportar URLs limpias (/portal-clientes) al recargar en desarrollo
