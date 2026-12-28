@@ -243,6 +243,7 @@ function initSchemaAndSeed(PDO $pdo): void
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             company TEXT NOT NULL DEFAULT '',
+            client_code TEXT NOT NULL DEFAULT '',
             cif TEXT NOT NULL DEFAULT '',
             address TEXT NOT NULL DEFAULT '',
             phone TEXT NOT NULL DEFAULT '',
@@ -266,6 +267,7 @@ function initSchemaAndSeed(PDO $pdo): void
     $cols = $pdo->query("PRAGMA table_info(users)")->fetchAll();
     $colNames = array_column($cols, 'name');
     $userMigrations = [
+        'client_code'           => "ALTER TABLE users ADD COLUMN client_code TEXT NOT NULL DEFAULT ''",
         'address'               => "ALTER TABLE users ADD COLUMN address TEXT NOT NULL DEFAULT ''",
         'session_timeout'       => "ALTER TABLE users ADD COLUMN session_timeout TEXT NOT NULL DEFAULT '1w'",
         'client_type'           => "ALTER TABLE users ADD COLUMN client_type TEXT NOT NULL DEFAULT 'Profesional'",
@@ -559,7 +561,7 @@ function getAuthenticatedUser(PDO $pdo): ?array
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id, name, company, cif, address, phone, email, role, client_type, is_active,
+        'SELECT id, name, company, client_code, cif, address, phone, email, role, client_type, is_active,
                 email_notifications, session_timeout, theme, password_set, privacy_accepted_at, created_at
          FROM users WHERE id = ?'
     );
@@ -1415,7 +1417,7 @@ try {
         case 'admin_list_clients':
             requireAdmin($pdo);
             $stmt = $pdo->query("
-                SELECT u.id, u.name, u.cif, u.address, u.phone, u.email, u.client_type, u.is_active,
+                SELECT u.id, u.name, u.client_code, u.cif, u.address, u.phone, u.email, u.client_type, u.is_active,
                        u.email_notifications, u.password_set, u.privacy_accepted_at, u.created_at,
                        COUNT(d.id) AS doc_count
                 FROM users u
@@ -1434,6 +1436,7 @@ try {
             $body = getJsonBody();
             $cid = (int) ($body['id'] ?? 0);
             $name = cleanText($body['name'] ?? '', 140);
+            $clientCode = cleanText($body['client_code'] ?? '', 30);
             $cif = strtoupper(cleanText($body['cif'] ?? '', 30));
             $address = cleanText($body['address'] ?? '', 240);
             $phone = cleanText($body['phone'] ?? '', 30);
@@ -1465,8 +1468,8 @@ try {
                 respond(['ok' => false, 'error' => 'Ya existe otro usuario registrado con ese correo electrónico.'], 409);
             }
 
-            $pdo->prepare("UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email = ?, client_type = ? WHERE id = ? AND role = 'cliente'")
-                ->execute([$name, $cif, $address, $phone, $email, $clientType, $cid]);
+            $pdo->prepare("UPDATE users SET name = ?, client_code = ?, cif = ?, address = ?, phone = ?, email = ?, client_type = ? WHERE id = ? AND role = 'cliente'")
+                ->execute([$name, $clientCode, $cif, $address, $phone, $email, $clientType, $cid]);
             respond(['ok' => true, 'message' => 'Datos del cliente actualizados correctamente.']);
 
         case 'admin_toggle_client':
@@ -1570,6 +1573,7 @@ try {
 
             if ($clientMode === 'new') {
                 $cName = cleanText($_POST['new_client_name'] ?? '', 140);
+                $cCode = cleanText($_POST['new_client_code'] ?? '', 30);
                 $cCif = strtoupper(cleanText($_POST['new_client_cif'] ?? '', 30));
                 $cAddress = cleanText($_POST['new_client_address'] ?? '', 240);
                 $cPhone = cleanText($_POST['new_client_phone'] ?? '', 30);
@@ -1601,9 +1605,9 @@ try {
                     $clientRow = $found;
                 } else {
                     $pdo->prepare('
-                        INSERT INTO users (name, company, cif, address, phone, email, client_type, password_hash, role, email_notifications, password_set)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
-                    ')->execute([$cName, $cName, $cCif, $cAddress, $cPhone, $cEmail, $cType]);
+                        INSERT INTO users (name, company, client_code, cif, address, phone, email, client_type, password_hash, role, email_notifications, password_set)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
+                    ')->execute([$cName, $cName, $cCode, $cCif, $cAddress, $cPhone, $cEmail, $cType]);
                     $clientId = (int) $pdo->lastInsertId();
                     $clientCreatedNow = true;
                     $cStmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');

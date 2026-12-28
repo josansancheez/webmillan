@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228160826" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228160826" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228160826" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228160826" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228161255" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228161255" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228161255" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228161255" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228160826" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228161255" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -681,9 +681,13 @@
           </div>
 
           <div id="adoc-new-client-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="sm:col-span-2">
+            <div>
               <label for="adoc-new-name" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Razón social o Nombre y apellidos *</label>
-              <input id="adoc-new-name" name="new_client_name" type="text" placeholder="Ej. Reformas Bahía S.L. o Juan Pérez García" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <input id="adoc-new-name" name="new_client_name" type="text" placeholder="Ej. MONTERO RODRIGUEZ, RAFAEL" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            </div>
+            <div>
+              <label for="adoc-new-code" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Código cliente (opcional)</label>
+              <input id="adoc-new-code" name="new_client_code" type="text" placeholder="Ej. 3447" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-mono" />
             </div>
             <div>
               <label for="adoc-new-cif" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">CIF o DNI *</label>
@@ -722,7 +726,7 @@
           </div>
           <div>
             <label for="adoc-number" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Nº Documento</label>
-            <input id="adoc-number" name="doc_number" type="text" placeholder="Auto (ej. FAC-2026-...)" class="w-full px-3 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+            <input id="adoc-number" name="doc_number" type="text" placeholder="Ej. MC/2026-12.61" class="w-full px-3 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
           </div>
           <div>
             <label for="adoc-date" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Fecha *</label>
@@ -770,7 +774,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
               </svg>
               <p class="text-xs sm:text-sm font-extrabold text-[#18181B]">Arrastra tu archivo PDF aquí o haz clic para seleccionarlo</p>
-              <p class="text-[11px] text-[#71717A]">Autocompletado inteligente: si el archivo se llama p. ej. <code class="bg-white px-1 rounded border">FAC-2026-0155_2026-12-28_Reforma_Bano.pdf</code> rellenamos tipo, nº, fecha y título automáticamente.</p>
+              <p class="text-[11px] text-[#71717A]">Lectura automática de facturas Millán: al soltar el PDF leemos el nº de factura (ej. <code class="bg-white px-1 rounded border">MC/2026-12.61</code>), fecha, NIF/CIF, domicilio, importe total y forma de pago.</p>
             </div>
             <div id="adoc-dropzone-selected" class="hidden flex items-center justify-between gap-3 bg-white rounded-xl p-3 border border-[#E5E7EB] text-left relative z-10">
               <div class="min-w-0">
@@ -1025,9 +1029,15 @@
           <label for="acli-address" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Domicilio *</label>
           <input id="acli-address" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
         </div>
-        <div>
-          <label for="acli-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico *</label>
-          <input id="acli-email" type="email" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="acli-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico *</label>
+            <input id="acli-email" type="email" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+          </div>
+          <div>
+            <label for="acli-code" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Código cliente</label>
+            <input id="acli-code" type="text" placeholder="Ej. 3447" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-mono" />
+          </div>
         </div>
         <div>
           <label for="acli-type" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Tipo de cliente</label>
@@ -1117,6 +1127,8 @@
     </div>
   </footer>
 
+  <!-- PDF.js para lectura automática del texto de facturas/presupuestos/albaranes de Millán -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="assets/js/portal.js?v=20261228010939"></script>
 </body>
 </html>
