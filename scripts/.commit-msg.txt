@@ -1,1 +1,1 @@
-style: intercambiar correo electronico por telefono, añadir placeholders y asteriscos rojos obligatorios en formularios de cliente
+feat: establecer Cadiz y Chiclana por defecto al crear cliente y mostrar placeholder al cambiar pais o provincia

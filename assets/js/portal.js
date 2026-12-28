@@ -90,9 +90,24 @@
 
     function populateCitiesForProvince(province, preferredCity = '') {
       const cities = GEO.SPAIN_PROVINCES_CITIES[province] || [];
-      citySel.innerHTML = cities.length
-        ? cities.map((ct) => `<option value="${escapeHtml(ct)}">${escapeHtml(ct)}</option>`).join('')
-        : '<option value="">-- Selecciona población --</option>';
+
+      if (!province || cities.length === 0) {
+        citySel.innerHTML = '<option value="">-- Selecciona una población --</option>';
+        citySel.value = '';
+        syncHidden();
+        return;
+      }
+
+      // Provincias con una única población (ej. Ceuta, Melilla): seleccionar automáticamente
+      if (cities.length === 1) {
+        citySel.innerHTML = `<option value="${escapeHtml(cities[0])}">${escapeHtml(cities[0])}</option>`;
+        citySel.value = cities[0];
+        syncHidden();
+        return;
+      }
+
+      citySel.innerHTML = '<option value="">-- Selecciona una población --</option>' +
+        cities.map((ct) => `<option value="${escapeHtml(ct)}">${escapeHtml(ct)}</option>`).join('');
 
       if (preferredCity) {
         const normPref = normalizeGeoText(preferredCity);
@@ -109,8 +124,8 @@
           citySel.appendChild(opt);
           citySel.value = preferredCity;
         }
-      } else if (cities.length === 1) {
-        citySel.value = cities[0];
+      } else {
+        citySel.value = '';
       }
       syncHidden();
     }
@@ -126,10 +141,10 @@
         citySel.classList.remove('hidden');
         cityTxt.classList.add('hidden');
 
-        provSel.innerHTML = '<option value="">-- Selecciona provincia --</option>' +
+        provSel.innerHTML = '<option value="">-- Selecciona una provincia --</option>' +
           provinces.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
 
-        let selectedProv = 'Cádiz';
+        let selectedProv = '';
         if (preferredProvince) {
           const normP = normalizeGeoText(preferredProvince);
           const matchP = provinces.find((p) => normalizeGeoText(p) === normP || normalizeGeoText(p).includes(normP));
@@ -1248,6 +1263,7 @@
       document.getElementById('adoc-date').value = new Date().toISOString().slice(0, 10);
       document.getElementById('adoc-existing-client-box').classList.remove('hidden');
       document.getElementById('adoc-new-client-box').classList.add('hidden');
+      geoControllers['adoc-new']?.setValues({ country: 'España', province: 'Cádiz', city: 'Chiclana de la Frontera' });
     }
     openModal('admin-doc-modal');
   }
