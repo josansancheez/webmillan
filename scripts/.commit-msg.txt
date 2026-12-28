@@ -1,1 +1,1 @@
-feat: añadir desplegables en cascada de Pais (todos los paises, por defecto España), Provincias de España y Poblaciones (Ceuta, Melilla, Gibraltar)
+style: intercambiar correo electronico por telefono, añadir placeholders y asteriscos rojos obligatorios en formularios de cliente
