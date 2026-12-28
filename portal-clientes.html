@@ -11,10 +11,10 @@
   <meta name="author" content="Millán Servicios Montajes e Interiorismos S.L." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228013331" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228013331" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228013331" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228013331" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228013654" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228013654" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228013654" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228013654" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,7 +47,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228013331" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228013654" />
 </head>
 <body class="bg-[#F9FAFB] text-[#18181B] font-sans antialiased selection:bg-[#111111] selection:text-white min-h-screen flex flex-col">
 
@@ -742,6 +742,19 @@
             <span class="block text-xs text-[#52525B] mt-0.5">Te enviaremos un email automático cada vez que subamos una nueva factura, presupuesto o albarán a tu área de cliente.</span>
           </div>
         </label>
+
+        <!-- Cierre de Sesión Automático -->
+        <div>
+          <label for="prof-session-timeout" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Cierre de sesión automático</label>
+          <select id="prof-session-timeout" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm font-semibold">
+            <option value="on_close">Al cerrar la app / navegador</option>
+            <option value="1h">Pasada 1 hora</option>
+            <option value="1d">Pasado 1 día</option>
+            <option value="1w">Pasada 1 semana</option>
+            <option value="never">No cerrar nunca</option>
+          </select>
+          <p class="text-[11px] text-[#71717A] mt-1">Elige cuándo quieres que se cierre tu sesión automáticamente por seguridad.</p>
+        </div>
 
         <div>
           <label for="prof-password" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Cambiar contraseña (opcional)</label>

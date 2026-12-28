@@ -807,6 +807,7 @@
       document.getElementById('prof-phone').value = state.user.phone || '';
       document.getElementById('prof-email').value = state.user.email || '';
       document.getElementById('prof-email-notif').checked = !!state.user.email_notifications;
+      document.getElementById('prof-session-timeout').value = state.user.session_timeout || '1w';
       document.getElementById('prof-password').value = '';
       document.getElementById('profile-error').classList.add('hidden');
       openModal('profile-modal');
@@ -823,6 +824,7 @@
           address: document.getElementById('prof-address').value.trim(),
           phone: document.getElementById('prof-phone').value.trim(),
           email_notifications: document.getElementById('prof-email-notif').checked,
+          session_timeout: document.getElementById('prof-session-timeout').value,
           new_password: document.getElementById('prof-password').value,
         },
       });
@@ -951,6 +953,18 @@
     } else {
       showView('auth');
     }
+
+    // Comprobar periódicamente si la sesión ha caducado según la preferencia elegida
+    setInterval(async () => {
+      if (!state.user) return;
+      const check = await api('me');
+      if (check.ok && !check.authenticated) {
+        state.user = null;
+        showView('auth');
+        switchAuthTab('login');
+        showToast('Tu sesión se ha cerrado automáticamente según tu configuración.', 'error');
+      }
+    }, 60000);
   }
 
   document.addEventListener('DOMContentLoaded', init);

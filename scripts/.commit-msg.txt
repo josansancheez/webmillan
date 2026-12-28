@@ -1,1 +1,1 @@
-style: renombrar boton y modal a Configuracion del perfil en Portal de Clientes
+feat: añadir configuracion de cierre de sesion automatico en Portal de Clientes

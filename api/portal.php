@@ -37,6 +37,44 @@ const PORTAL_ADMIN_EMAIL = 'millan@millanchiclana.com';
 const DOC_TYPES = ['Factura', 'Presupuesto', 'Albarán'];
 const DOC_SEDES = ['Sede Exposición (N23)', 'Sede Almacén (N16)', 'Ambas Sedes'];
 const DOC_STATUSES = ['Pendiente', 'Pagada', 'Aceptado', 'Rechazado', 'Entregado', 'En revisión'];
+const SESSION_TIMEOUTS = ['on_close', '1h', '1d', '1w', 'never'];
+
+function sessionTtlSeconds(string $policy): ?int
+{
+    return match ($policy) {
+        'on_close' => 0,
+        '1h'       => 3600,
+        '1d'       => 86400,
+        '1w'       => 604800,
+        'never'    => 60 * 60 * 24 * 365 * 5,
+        default    => 604800,
+    };
+}
+
+function applySessionCookiePolicy(string $policy): void
+{
+    global $isHttps;
+    if (!in_array($policy, SESSION_TIMEOUTS, true)) {
+        $policy = '1w';
+    }
+    $ttl = sessionTtlSeconds($policy);
+    $_SESSION['portal_session_policy'] = $policy;
+
+    if (in_array($policy, ['1h', '1d', '1w'], true)) {
+        $_SESSION['portal_expires_at'] = time() + (int) $ttl;
+    } else {
+        $_SESSION['portal_expires_at'] = 0;
+    }
+
+    $expires = ($policy === 'on_close') ? 0 : (time() + (int) $ttl);
+    setcookie(session_name(), session_id(), [
+        'expires'  => $expires,
+        'path'     => '/',
+        'secure'   => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
 
 function isLocalhostEnv(): bool
 {
@@ -207,16 +245,20 @@ function initSchemaAndSeed(PDO $pdo): void
             password_hash TEXT NOT NULL DEFAULT '',
             role TEXT NOT NULL DEFAULT 'cliente',
             email_notifications INTEGER NOT NULL DEFAULT 1,
+            session_timeout TEXT NOT NULL DEFAULT '1w',
             password_set INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
     ");
 
-    // Migración segura para bases de datos ya inicializadas sin columna address
+    // Migración segura para bases de datos ya inicializadas sin columna address o session_timeout
     $cols = $pdo->query("PRAGMA table_info(users)")->fetchAll();
     $colNames = array_column($cols, 'name');
     if (!in_array('address', $colNames, true)) {
         $pdo->exec("ALTER TABLE users ADD COLUMN address TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('session_timeout', $colNames, true)) {
+        $pdo->exec("ALTER TABLE users ADD COLUMN session_timeout TEXT NOT NULL DEFAULT '1w'");
     }
 
     $pdo->exec("
@@ -473,8 +515,15 @@ function getAuthenticatedUser(PDO $pdo): ?array
         return null;
     }
 
+    $expiresAt = (int) ($_SESSION['portal_expires_at'] ?? 0);
+    if ($expiresAt > 0 && time() > $expiresAt) {
+        $_SESSION = [];
+        session_destroy();
+        return null;
+    }
+
     $stmt = $pdo->prepare(
-        'SELECT id, name, company, cif, address, phone, email, role, email_notifications, password_set, created_at
+        'SELECT id, name, company, cif, address, phone, email, role, email_notifications, session_timeout, password_set, created_at
          FROM users WHERE id = ?'
     );
     $stmt->execute([(int) $userId]);
@@ -487,6 +536,9 @@ function getAuthenticatedUser(PDO $pdo): ?array
 
     $user['email_notifications'] = (int) $user['email_notifications'] === 1;
     $user['password_set'] = (int) $user['password_set'] === 1;
+    $user['session_timeout'] = in_array($user['session_timeout'] ?? '', SESSION_TIMEOUTS, true)
+        ? $user['session_timeout']
+        : '1w';
     return $user;
 }
 
@@ -639,6 +691,7 @@ try {
 
             session_regenerate_id(true);
             $_SESSION['portal_user_id'] = (int) $user['id'];
+            applySessionCookiePolicy((string) ($user['session_timeout'] ?? '1w'));
             respond(['ok' => true, 'user' => getAuthenticatedUser($pdo), 'message' => 'Sesión iniciada correctamente.']);
 
         case 'request_password':
@@ -732,10 +785,12 @@ try {
 
             session_regenerate_id(true);
             $_SESSION['portal_user_id'] = (int) $user['id'];
+            $authed = getAuthenticatedUser($pdo);
+            applySessionCookiePolicy((string) ($authed['session_timeout'] ?? '1w'));
 
             respond([
                 'ok'      => true,
-                'user'    => getAuthenticatedUser($pdo),
+                'user'    => $authed,
                 'message' => '¡Contraseña configurada correctamente! Bienvenido a tu Área de Cliente.',
             ]);
 
@@ -760,6 +815,10 @@ try {
             $address = cleanText($body['address'] ?? $user['address'], 240);
             $phone = cleanText($body['phone'] ?? '', 30);
             $emailNotif = !empty($body['email_notifications']) ? 1 : 0;
+            $sessionTimeout = cleanText($body['session_timeout'] ?? $user['session_timeout'] ?? '1w', 20);
+            if (!in_array($sessionTimeout, SESSION_TIMEOUTS, true)) {
+                $sessionTimeout = '1w';
+            }
             $newPass = (string) ($body['new_password'] ?? '');
 
             if (mb_strlen($name) < 2) {
@@ -776,14 +835,15 @@ try {
                 if (strlen($newPass) < 6) {
                     respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
                 }
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ?, password_hash = ?, password_set = 1 WHERE id = ?')
-                    ->execute([$name, $cif, $address, $phone, $emailNotif, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ?, session_timeout = ?, password_hash = ?, password_set = 1 WHERE id = ?')
+                    ->execute([$name, $cif, $address, $phone, $emailNotif, $sessionTimeout, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
             } else {
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ? WHERE id = ?')
-                    ->execute([$name, $cif, $address, $phone, $emailNotif, (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ?, session_timeout = ? WHERE id = ?')
+                    ->execute([$name, $cif, $address, $phone, $emailNotif, $sessionTimeout, (int) $user['id']]);
             }
 
-            respond(['ok' => true, 'user' => getAuthenticatedUser($pdo), 'message' => 'Datos de cliente y preferencias actualizados.']);
+            applySessionCookiePolicy($sessionTimeout);
+            respond(['ok' => true, 'user' => getAuthenticatedUser($pdo), 'message' => 'Configuración del perfil actualizada.']);
 
         case 'list_documents':
             $user = requireAuth($pdo);
