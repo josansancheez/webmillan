@@ -1,1 +1,1 @@
-feat: establecer Cadiz y Chiclana por defecto al crear cliente y mostrar placeholder al cambiar pais o provincia
+style: quitar texto (opcional) de las etiquetas de formularios en Portal de Clientes
