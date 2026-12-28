@@ -194,16 +194,150 @@ function generateSamplePdf(string $filePath, array $info): void
 }
 
 /**
- * Envía un correo electrónico desde el servidor. En localhost evita bloquearse y devuelve estado.
+ * Cliente SMTP ligero en PHP puro (soporta STARTTLS, SSL y AUTH LOGIN sin dependencias externas).
  */
-function sendPortalEmail(string $to, string $subject, string $bodyText): bool
+function sendViaSmtp(array $cfg, string $to, string $subject, string $bodyText): bool
+{
+    $host = trim((string) ($cfg['smtp_host'] ?? ''));
+    $port = (int) ($cfg['smtp_port'] ?? 587);
+    $user = trim((string) ($cfg['smtp_user'] ?? ''));
+    $pass = (string) ($cfg['smtp_pass'] ?? '');
+    $enc  = strtolower(trim((string) ($cfg['smtp_encryption'] ?? 'tls')));
+    $from = trim((string) ($cfg['mail_from'] ?? PORTAL_FROM_EMAIL)) ?: PORTAL_FROM_EMAIL;
+
+    if ($host === '' || $port <= 0) {
+        return false;
+    }
+
+    $target = ($enc === 'ssl' ? 'ssl://' : '') . $host . ':' . $port;
+    $fp = @stream_socket_client($target, $errno, $errstr, 10);
+    if (!$fp) {
+        return false;
+    }
+    stream_set_timeout($fp, 10);
+
+    $read = static function () use ($fp): string {
+        $resp = '';
+        while ($line = fgets($fp, 515)) {
+            $resp .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') {
+                break;
+            }
+        }
+        return $resp;
+    };
+    $cmd = static function (string $c) use ($fp, $read): string {
+        fwrite($fp, $c . "\r\n");
+        return $read();
+    };
+
+    if (!str_starts_with($read(), '220')) {
+        fclose($fp);
+        return false;
+    }
+    $cmd('EHLO millanchiclana.com');
+    if ($enc === 'tls') {
+        $r = $cmd('STARTTLS');
+        if (!str_starts_with($r, '220') || !@stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            fclose($fp);
+            return false;
+        }
+        $cmd('EHLO millanchiclana.com');
+    }
+    if ($user !== '') {
+        $cmd('AUTH LOGIN');
+        $cmd(base64_encode($user));
+        $authR = $cmd(base64_encode($pass));
+        if (!str_starts_with($authR, '235')) {
+            fclose($fp);
+            return false;
+        }
+    }
+
+    $cmd("MAIL FROM:<{$from}>");
+    $rcpt = $cmd("RCPT TO:<{$to}>");
+    if (!str_starts_with($rcpt, '250') && !str_starts_with($rcpt, '251')) {
+        fclose($fp);
+        return false;
+    }
+    $cmd('DATA');
+    $encSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $msg = "From: Millan Chiclana <{$from}>\r\n"
+        . "To: <{$to}>\r\n"
+        . "Subject: {$encSubject}\r\n"
+        . "MIME-Version: 1.0\r\n"
+        . "Content-Type: text/plain; charset=UTF-8\r\n"
+        . "Content-Transfer-Encoding: base64\r\n\r\n"
+        . chunk_split(base64_encode($bodyText)) . "\r\n.";
+    $sent = $cmd($msg);
+    $cmd('QUIT');
+    fclose($fp);
+    return str_starts_with($sent, '250');
+}
+
+function getPortalSettings(PDO $pdo): array
+{
+    $defaults = [
+        'bank_holder'           => PORTAL_BANK_HOLDER,
+        'bank_iban'             => PORTAL_BANK_IBAN,
+        'contact_email'         => PORTAL_ADMIN_EMAIL,
+        'global_banner_enabled' => '0',
+        'global_banner_text'    => '',
+        'global_banner_style'   => 'info',
+        'mail_mode'             => 'native',
+        'mail_from'             => PORTAL_FROM_EMAIL,
+        'smtp_host'             => '',
+        'smtp_port'             => '587',
+        'smtp_user'             => '',
+        'smtp_pass'             => '',
+        'smtp_encryption'       => 'tls',
+    ];
+    try {
+        $rows = $pdo->query('SELECT key, value FROM portal_settings')->fetchAll();
+        foreach ($rows as $r) {
+            $defaults[$r['key']] = $r['value'];
+        }
+    } catch (Throwable $e) {
+    }
+    return $defaults;
+}
+
+function logActivity(PDO $pdo, ?array $actor, string $action, string $details = ''): void
+{
+    try {
+        $ip = cleanText($_SERVER['REMOTE_ADDR'] ?? '', 45);
+        $pdo->prepare('INSERT INTO activity_logs (user_id, actor_name, actor_role, action, details, ip_address) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([
+                $actor ? (int) $actor['id'] : null,
+                $actor ? (string) $actor['name'] : 'Sistema',
+                $actor ? (string) $actor['role'] : 'system',
+                $action,
+                cleanText($details, 400),
+                $ip,
+            ]);
+    } catch (Throwable $e) {
+    }
+}
+
+/**
+ * Envía un correo electrónico desde el servidor (mail() nativo o SMTP configurado en Ajustes).
+ */
+function sendPortalEmail(string $to, string $subject, string $bodyText, ?PDO $pdo = null): bool
 {
     if (isLocalhostEnv()) {
         return false;
     }
+    $cfg = $pdo ? getPortalSettings($pdo) : [];
+    if (($cfg['mail_mode'] ?? 'native') === 'smtp' && !empty($cfg['smtp_host'])) {
+        if (sendViaSmtp($cfg, $to, $subject, $bodyText)) {
+            return true;
+        }
+    }
+    $from = !empty($cfg['mail_from']) ? $cfg['mail_from'] : PORTAL_FROM_EMAIL;
+    $replyTo = !empty($cfg['contact_email']) ? $cfg['contact_email'] : PORTAL_ADMIN_EMAIL;
     $headers = [
-        'From: Millan Chiclana <' . PORTAL_FROM_EMAIL . '>',
-        'Reply-To: ' . PORTAL_ADMIN_EMAIL,
+        'From: Millan Chiclana <' . $from . '>',
+        'Reply-To: ' . $replyTo,
         'MIME-Version: 1.0',
         'Content-Type: text/plain; charset=UTF-8',
     ];
@@ -361,6 +495,47 @@ function initSchemaAndSeed(PDO $pdo): void
         $pdo->exec("ALTER TABLE document_inquiries ADD COLUMN replied_at TEXT NOT NULL DEFAULT ''");
     }
 
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS portal_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL DEFAULT ''
+        );
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS activity_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            actor_name TEXT NOT NULL DEFAULT '',
+            actor_role TEXT NOT NULL DEFAULT '',
+            action TEXT NOT NULL,
+            details TEXT NOT NULL DEFAULT '',
+            ip_address TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+    ");
+
+    // Asegurar que exista cuenta de empleado/comercial de prueba si no existe
+    $empCheck = $pdo->prepare('SELECT id FROM users WHERE email = ?');
+    $empCheck->execute(['comercial@millanchiclana.com']);
+    if (!$empCheck->fetch() && (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0) {
+        $pdo->prepare('
+            INSERT INTO users (name, company, cif, address, phone, email, password_hash, role, email_notifications, password_set)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ')->execute([
+            'Comercial Millán Chiclana',
+            'Millán Servicios Montajes e Interiorismos S.L.',
+            'B72232101',
+            'Av. Bahía de Algeciras N23, 11130 Chiclana de la Frontera',
+            '956 53 61 04',
+            'comercial@millanchiclana.com',
+            password_hash('Comercial2026!', PASSWORD_DEFAULT),
+            'empleado',
+            1,
+            1,
+        ]);
+    }
+
     $count = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
     if ($count > 0) {
         return;
@@ -381,6 +556,19 @@ function initSchemaAndSeed(PDO $pdo): void
         'admin@millanchiclana.com',
         password_hash('Admin2026!', PASSWORD_DEFAULT),
         'admin',
+        1,
+        1,
+    ]);
+
+    $insUser->execute([
+        'Comercial Millán Chiclana',
+        'Millán Servicios Montajes e Interiorismos S.L.',
+        'B72232101',
+        'Av. Bahía de Algeciras N23, Pol. Ind. Pelagatos, 11130 Chiclana de la Frontera (Cádiz)',
+        '956 53 61 04',
+        'comercial@millanchiclana.com',
+        password_hash('Comercial2026!', PASSWORD_DEFAULT),
+        'empleado',
         1,
         1,
     ]);
@@ -592,11 +780,25 @@ function requireAuth(PDO $pdo): array
     return $user;
 }
 
+function isStaffRole(string $role): bool
+{
+    return $role === 'admin' || $role === 'empleado';
+}
+
+function requireStaff(PDO $pdo): array
+{
+    $user = requireAuth($pdo);
+    if (!isStaffRole($user['role'])) {
+        respond(['ok' => false, 'error' => 'Acceso restringido al personal de Millán Chiclana.'], 403);
+    }
+    return $user;
+}
+
 function requireAdmin(PDO $pdo): array
 {
     $user = requireAuth($pdo);
     if ($user['role'] !== 'admin') {
-        respond(['ok' => false, 'error' => 'Acceso restringido al equipo administrador de Millán Chiclana.'], 403);
+        respond(['ok' => false, 'error' => 'Acción reservada exclusivamente al Administrador.'], 403);
     }
     return $user;
 }
@@ -755,7 +957,9 @@ try {
             session_regenerate_id(true);
             $_SESSION['portal_user_id'] = (int) $user['id'];
             applySessionCookiePolicy((string) ($user['session_timeout'] ?? '1w'));
-            respond(['ok' => true, 'user' => getAuthenticatedUser($pdo), 'message' => 'Sesión iniciada correctamente.']);
+            $authedUser = getAuthenticatedUser($pdo);
+            logActivity($pdo, $authedUser, 'Inicio de sesión', 'Acceso correcto al portal');
+            respond(['ok' => true, 'user' => $authedUser, 'message' => 'Sesión iniciada correctamente.']);
 
         case 'request_password':
             if ($method !== 'POST') {
@@ -859,6 +1063,7 @@ try {
             $_SESSION['portal_user_id'] = (int) $user['id'];
             $authed = getAuthenticatedUser($pdo);
             applySessionCookiePolicy((string) ($authed['session_timeout'] ?? '1w'));
+            logActivity($pdo, $authed, 'Contraseña activada', 'Aceptó RGPD y configuró su contraseña');
 
             respond([
                 'ok'      => true,
@@ -920,12 +1125,13 @@ try {
 
         case 'list_documents':
             $user = requireAuth($pdo);
+            $isStaff = isStaffRole($user['role']);
             $isAdmin = ($user['role'] === 'admin');
 
             $where = [];
             $params = [];
 
-            if (!$isAdmin) {
+            if (!$isStaff) {
                 $where[] = 'd.user_id = ?';
                 $params[] = (int) $user['id'];
             } else {
@@ -985,12 +1191,12 @@ try {
             $stmt->execute($params);
             $documents = $stmt->fetchAll();
 
-            // Años disponibles y KPIs sobre el conjunto del usuario (o global si admin)
-            $baseSql = $isAdmin
+            // Años disponibles y KPIs sobre el conjunto del usuario (o global si staff)
+            $baseSql = $isStaff
                 ? 'SELECT doc_type, status, amount, is_seen_by_client, strftime(\'%Y\', doc_date) AS yr FROM documents'
                 : 'SELECT doc_type, status, amount, is_seen_by_client, strftime(\'%Y\', doc_date) AS yr FROM documents WHERE user_id = ?';
             $baseStmt = $pdo->prepare($baseSql);
-            $baseStmt->execute($isAdmin ? [] : [(int) $user['id']]);
+            $baseStmt->execute($isStaff ? [] : [(int) $user['id']]);
             $allRows = $baseStmt->fetchAll();
 
             $yearsMap = [];
@@ -1030,7 +1236,7 @@ try {
             $stats['pending_invoices_euros'] = round($stats['pending_invoices_euros'], 2);
 
             $adminSummary = null;
-            if ($isAdmin) {
+            if ($isStaff) {
                 $adminSummary = [
                     'open_inquiries'  => (int) $pdo->query("SELECT COUNT(*) FROM document_inquiries WHERE status != 'Respondida'")->fetchColumn(),
                     'pending_quotes'  => (int) $pdo->query("SELECT COUNT(*) FROM documents WHERE doc_type = 'Presupuesto' AND status IN ('Pendiente', 'En revisión')")->fetchColumn(),
@@ -1039,6 +1245,7 @@ try {
                 ];
             }
 
+            $settings = getPortalSettings($pdo);
             respond([
                 'ok'            => true,
                 'documents'     => $documents,
@@ -1046,8 +1253,13 @@ try {
                 'stats'         => $stats,
                 'admin_summary' => $adminSummary,
                 'bank_info'     => [
-                    'holder' => PORTAL_BANK_HOLDER,
-                    'iban'   => PORTAL_BANK_IBAN,
+                    'holder' => $settings['bank_holder'],
+                    'iban'   => $settings['bank_iban'],
+                ],
+                'global_banner' => [
+                    'enabled' => ($settings['global_banner_enabled'] === '1' && trim($settings['global_banner_text']) !== ''),
+                    'text'    => $settings['global_banner_text'],
+                    'style'   => $settings['global_banner_style'],
                 ],
             ]);
 
@@ -1065,17 +1277,20 @@ try {
                 echo 'Documento no encontrado.';
                 exit;
             }
-            if ($user['role'] !== 'admin' && (int) $doc['user_id'] !== (int) $user['id']) {
+            if (!isStaffRole($user['role']) && (int) $doc['user_id'] !== (int) $user['id']) {
                 http_response_code(403);
                 echo 'No autorizado.';
                 exit;
             }
 
             // Marcar como visto por el cliente (con fecha/hora) y leer su notificación asociada
-            if ($user['role'] !== 'admin' && (int) $doc['is_seen_by_client'] === 0) {
-                $pdo->prepare("UPDATE documents SET is_seen_by_client = 1, first_seen_at = datetime('now') WHERE id = ?")->execute([$id]);
-                $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND document_id = ?')
-                    ->execute([(int) $user['id'], $id]);
+            if (!isStaffRole($user['role'])) {
+                if ((int) $doc['is_seen_by_client'] === 0) {
+                    $pdo->prepare("UPDATE documents SET is_seen_by_client = 1, first_seen_at = datetime('now') WHERE id = ?")->execute([$id]);
+                    $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND document_id = ?')
+                        ->execute([(int) $user['id'], $id]);
+                }
+                logActivity($pdo, $user, $inline ? 'Visor PDF' : 'Descarga PDF', "{$doc['doc_type']} {$doc['doc_number']}");
             }
 
             $filePath = pdfStorageDir() . '/' . basename($doc['file_name']);
@@ -1096,12 +1311,12 @@ try {
 
         case 'download_zip':
             $user = requireAuth($pdo);
-            $isAdmin = ($user['role'] === 'admin');
+            $isStaff = isStaffRole($user['role']);
 
             $where = [];
             $params = [];
 
-            if (!$isAdmin) {
+            if (!$isStaff) {
                 $where[] = 'd.user_id = ?';
                 $params[] = (int) $user['id'];
             } else {
@@ -1279,8 +1494,8 @@ try {
             $pdo->prepare("UPDATE documents SET status = 'Aceptado', client_accepted_at = datetime('now'), is_seen_by_client = 1, updated_at = datetime('now') WHERE id = ?")
                 ->execute([$docId]);
 
-            // Notificar a todos los admins en su campana
-            $admins = $pdo->query("SELECT id FROM users WHERE role = 'admin'")->fetchAll();
+            // Notificar a todo el staff (admin y empleados) en su campana
+            $admins = $pdo->query("SELECT id FROM users WHERE role IN ('admin', 'empleado')")->fetchAll();
             $insNotif = $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, ?, ?, ?, 0)');
             foreach ($admins as $adm) {
                 $insNotif->execute([
@@ -1290,6 +1505,7 @@ try {
                     $user['name'] . ' ha aceptado el presupuesto "' . $doc['title'] . '".',
                 ]);
             }
+            logActivity($pdo, $user, 'Presupuesto aceptado', "{$doc['doc_number']} — {$doc['title']}");
 
             sendPortalEmail(
                 PORTAL_ADMIN_EMAIL,
@@ -1412,10 +1628,10 @@ try {
             respond(['ok' => true, 'inquiries' => $stmt->fetchAll()]);
 
         // ====================================================================
-        // ENDPOINTS EXCLUSIVOS DE ADMINISTRADOR (CRUD DOCUMENTOS Y CLIENTES)
+        // ENDPOINTS DE STAFF (ADMIN Y EMPLEADO) Y EXCLUSIVOS DE ADMINISTRADOR
         // ====================================================================
         case 'admin_list_clients':
-            requireAdmin($pdo);
+            requireStaff($pdo);
             $stmt = $pdo->query("
                 SELECT u.id, u.name, u.client_code, u.cif, u.address, u.phone, u.email, u.client_type, u.is_active,
                        u.email_notifications, u.password_set, u.privacy_accepted_at, u.created_at,
@@ -1432,7 +1648,7 @@ try {
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
             }
-            requireAdmin($pdo);
+            requireStaff($pdo);
             $body = getJsonBody();
             $cid = (int) ($body['id'] ?? 0);
             $name = cleanText($body['name'] ?? '', 140);
@@ -1518,7 +1734,7 @@ try {
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
             }
-            requireAdmin($pdo);
+            requireStaff($pdo);
             $body = getJsonBody();
             $cid = (int) ($body['id'] ?? 0);
             $cStmt = $pdo->prepare("SELECT id, name, email FROM users WHERE id = ? AND role = 'cliente'");
@@ -1549,7 +1765,7 @@ try {
             respond($resp);
 
         case 'admin_list_inquiries':
-            requireAdmin($pdo);
+            requireStaff($pdo);
             $stmt = $pdo->query("
                 SELECT i.*, d.doc_number, d.doc_type, d.title AS doc_title, u.name AS client_name, u.email AS client_email, u.phone AS client_phone
                 FROM document_inquiries i
@@ -1564,7 +1780,7 @@ try {
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
             }
-            requireAdmin($pdo);
+            $staffActor = requireStaff($pdo);
 
             $clientMode = cleanText($_POST['client_mode'] ?? 'existing', 20);
             $clientId = (int) ($_POST['client_id'] ?? 0);
@@ -1725,6 +1941,7 @@ try {
                 $msg .= " Cuenta creada automáticamente para {$clientRow['email']} (deberá solicitar su contraseña).";
             }
 
+            logActivity($pdo, $staffActor, 'Documento subido', "{$docType} {$docNumber} para {$clientRow['name']}");
             respond([
                 'ok'                 => true,
                 'document_id'        => $docId,
@@ -1737,10 +1954,10 @@ try {
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
             }
-            requireAdmin($pdo);
+            $staffActor = requireStaff($pdo);
 
             $id = (int) ($_POST['id'] ?? 0);
-            $stmt = $pdo->prepare('SELECT d.*, u.name AS client_name, u.company AS client_company FROM documents d JOIN users u ON u.id = d.user_id WHERE d.id = ?');
+            $stmt = $pdo->prepare('SELECT d.*, u.name AS client_name, u.email AS client_email, u.email_notifications, u.company AS client_company FROM documents d JOIN users u ON u.id = d.user_id WHERE d.id = ?');
             $stmt->execute([$id]);
             $existing = $stmt->fetch();
             if (!$existing) {
@@ -1786,7 +2003,32 @@ try {
                 WHERE id = ?
             ")->execute([$docNumber, $docType, $title, $docDate, $amount, $status, $sede, $notes, $fileName, $origName, $fileSize, $id]);
 
-            respond(['ok' => true, 'message' => "Documento {$docNumber} actualizado correctamente."]);
+            // Notificar automáticamente al cliente si una factura pasa a estado Pagada
+            $notifiedPaid = false;
+            if ($docType === 'Factura' && $existing['status'] !== 'Pagada' && $status === 'Pagada') {
+                $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, ?, ?, ?, 0)')
+                    ->execute([
+                        (int) $existing['user_id'],
+                        $id,
+                        'Factura pagada: ' . $docNumber,
+                        'Hemos registrado el pago de tu factura "' . $title . '" (' . number_format($amount, 2, ',', '.') . ' €). Gracias.',
+                    ]);
+                if ((int) ($existing['email_notifications'] ?? 0) === 1 && !empty($existing['client_email'])) {
+                    sendPortalEmail(
+                        $existing['client_email'],
+                        "Pago confirmado: Factura {$docNumber} — Millán Chiclana",
+                        "Hola {$existing['client_name']},\n\nTe confirmamos que tu factura {$docNumber} ({$title}) por importe de " . number_format($amount, 2, ',', '.') . " € figura ya como PAGADA en tu Portal de Clientes.\n\nUn saludo,\nMillán Chiclana",
+                        $pdo
+                    );
+                }
+                logActivity($pdo, $staffActor, 'Factura marcada pagada', "{$docNumber} ({$existing['client_name']})");
+                $notifiedPaid = true;
+            } else {
+                logActivity($pdo, $staffActor, 'Documento editado', "{$docType} {$docNumber}");
+            }
+
+            $updMsg = "Documento {$docNumber} actualizado correctamente." . ($notifiedPaid ? ' Cliente notificado del pago.' : '');
+            respond(['ok' => true, 'notified_paid' => $notifiedPaid, 'message' => $updMsg]);
 
         case 'admin_delete_document':
             if ($method !== 'POST') {
@@ -1815,7 +2057,7 @@ try {
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
             }
-            requireAdmin($pdo);
+            $staffActor = requireStaff($pdo);
             $body = getJsonBody();
             $id = (int) ($body['id'] ?? 0);
             $reply = cleanText($body['reply'] ?? '', 1500);
@@ -1851,7 +2093,63 @@ try {
                 );
             }
 
+            logActivity($pdo, $staffActor, 'Consulta respondida', "Documento {$inq['doc_number']} ({$inq['client_name']})");
             respond(['ok' => true, 'message' => 'Respuesta enviada y cliente notificado.']);
+
+        case 'admin_activity_logs':
+            requireAdmin($pdo);
+            $stmt = $pdo->query('SELECT * FROM activity_logs ORDER BY id DESC LIMIT 100');
+            respond(['ok' => true, 'logs' => $stmt->fetchAll()]);
+
+        case 'admin_get_settings':
+            requireAdmin($pdo);
+            $s = getPortalSettings($pdo);
+            $s['smtp_pass_set'] = ($s['smtp_pass'] !== '');
+            $s['smtp_pass'] = '';
+            respond(['ok' => true, 'settings' => $s]);
+
+        case 'admin_save_settings':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $current = getPortalSettings($pdo);
+
+            $bannerStyle = (string) ($body['global_banner_style'] ?? $current['global_banner_style'] ?? 'info');
+            if (!in_array($bannerStyle, ['info', 'warning', 'success'], true)) {
+                $bannerStyle = 'info';
+            }
+            $smtpEnc = (string) ($body['smtp_encryption'] ?? $current['smtp_encryption'] ?? 'tls');
+            if (!in_array($smtpEnc, ['tls', 'ssl', 'none'], true)) {
+                $smtpEnc = 'tls';
+            }
+
+            $allowedKeys = [
+                'bank_holder'           => cleanText($body['bank_holder'] ?? $current['bank_holder'], 160),
+                'bank_iban'             => strtoupper(cleanText($body['bank_iban'] ?? $current['bank_iban'], 40)),
+                'contact_email'         => strtolower(cleanText($body['contact_email'] ?? $current['contact_email'], 160)),
+                'global_banner_enabled' => !empty($body['global_banner_enabled']) ? '1' : '0',
+                'global_banner_text'    => cleanText($body['global_banner_text'] ?? '', 300),
+                'global_banner_style'   => $bannerStyle,
+                'mail_mode'             => ($body['mail_mode'] ?? 'native') === 'smtp' ? 'smtp' : 'native',
+                'mail_from'             => strtolower(cleanText($body['mail_from'] ?? $current['mail_from'], 160)),
+                'smtp_host'             => cleanText($body['smtp_host'] ?? '', 160),
+                'smtp_port'             => (string) max(1, (int) ($body['smtp_port'] ?? 587)),
+                'smtp_user'             => cleanText($body['smtp_user'] ?? '', 160),
+                'smtp_encryption'       => $smtpEnc,
+            ];
+            $newSmtpPass = (string) ($body['smtp_pass'] ?? '');
+            if ($newSmtpPass !== '') {
+                $allowedKeys['smtp_pass'] = $newSmtpPass;
+            }
+
+            $up = $pdo->prepare('INSERT INTO portal_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+            foreach ($allowedKeys as $k => $v) {
+                $up->execute([$k, $v]);
+            }
+            logActivity($pdo, $adminActor, 'Ajustes actualizados', 'Configuración de IBAN, Banner y Correo');
+            respond(['ok' => true, 'message' => 'Ajustes del portal guardados correctamente.']);
 
         default:
             respond(['ok' => false, 'error' => 'Acción no reconocida.'], 400);

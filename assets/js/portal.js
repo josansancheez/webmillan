@@ -26,7 +26,16 @@
     deletingClientId: null,
     viewingDoc: null,
     deferredPwaPrompt: null,
+    batchItems: [],
   };
+
+  function isStaffUser() {
+    return state.user && (state.user.role === 'admin' || state.user.role === 'empleado');
+  }
+
+  function isAdminUser() {
+    return state.user && state.user.role === 'admin';
+  }
 
   function applyTheme(theme) {
     const isDark = theme === 'dark';
@@ -232,7 +241,8 @@
     const emptyState = document.getElementById('documents-empty-state');
     const countLabel = document.getElementById('docs-count-label');
     const docs = state.documents || [];
-    const isAdmin = state.user?.role === 'admin';
+    const isStaff = isStaffUser();
+    const isAdmin = isAdminUser();
 
     countLabel.textContent = `${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`;
 
@@ -269,8 +279,8 @@
 
           <div class="divide-y divide-[#F3F4F6]">
             ${items.map((doc) => {
-              const isNew = !isAdmin && Number(doc.is_seen_by_client) === 0;
-              const canAccept = !isAdmin && doc.doc_type === 'Presupuesto' && doc.status !== 'Aceptado';
+              const isNew = !isStaff && Number(doc.is_seen_by_client) === 0;
+              const canAccept = !isStaff && doc.doc_type === 'Presupuesto' && doc.status !== 'Aceptado';
               const dlUrl = `${API_URL}?action=download&id=${doc.id}`;
               return `
                 <div class="p-4 sm:px-6 sm:py-4 hover:bg-[#F9FAFB]/70 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -285,8 +295,8 @@
                     <p class="text-sm sm:text-base font-extrabold text-[#18181B] leading-snug">${escapeHtml(doc.title)}</p>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B]">
                       <span>${escapeHtml(doc.sede)}</span>
-                      ${isAdmin ? `<span>· <strong class="text-[#18181B]">${escapeHtml(doc.client_name)}</strong> (${escapeHtml(doc.client_email)})</span>` : ''}
-                      ${isAdmin ? (Number(doc.is_seen_by_client) === 1
+                      ${isStaff ? `<span>· <strong class="text-[#18181B]">${escapeHtml(doc.client_name)}</strong> (${escapeHtml(doc.client_email)})</span>` : ''}
+                      ${isStaff ? (Number(doc.is_seen_by_client) === 1
                         ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">✓ Visto por cliente${doc.first_seen_at ? ' (' + escapeHtml(doc.first_seen_at.slice(0, 10)) + ')' : ''}</span>`
                         : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-600 border border-zinc-200">Sin abrir</span>') : ''}
                       ${doc.notes ? `<span class="truncate max-w-md">· ${escapeHtml(doc.notes)}</span>` : ''}
@@ -314,12 +324,12 @@
                           Rechazar / Modificar
                         </button>
                       ` : ''}
-                      ${!isAdmin && doc.doc_type === 'Factura' && doc.status === 'Pendiente' ? `
+                      ${!isStaff && doc.doc_type === 'Factura' && doc.status === 'Pendiente' ? `
                         <button type="button" data-doc-action="bank" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-extrabold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer">
                           Datos transferencia
                         </button>
                       ` : ''}
-                      ${!isAdmin ? `
+                      ${!isStaff ? `
                         <button type="button" data-doc-action="inquiry" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-[#3F3F46] bg-white hover:bg-[#F4F4F5] border border-[#D1D5DB] cursor-pointer">
                           Consultar
                         </button>
@@ -327,9 +337,11 @@
                         <button type="button" data-doc-action="edit" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-[#18181B] bg-white hover:bg-[#F4F4F5] border border-[#D1D5DB] cursor-pointer">
                           Editar
                         </button>
-                        <button type="button" data-doc-action="delete" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">
-                          Borrar
-                        </button>
+                        ${isAdmin ? `
+                          <button type="button" data-doc-action="delete" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">
+                            Borrar
+                          </button>
+                        ` : ''}
                       `}
                     </div>
                   </div>
@@ -353,7 +365,7 @@
       sede: document.getElementById('filter-sede').value,
       status: document.getElementById('filter-status').value,
     };
-    if (state.user?.role === 'admin') {
+    if (isStaffUser()) {
       const cid = document.getElementById('filter-client').value;
       if (cid && cid !== '0') query.client_id = cid;
     }
@@ -366,15 +378,30 @@
 
     state.documents = res.documents || [];
     if (res.bank_info) state.bankInfo = res.bank_info;
+
+    // Renderizar Banner Global si está activo
+    const bannerBox = document.getElementById('global-banner-box');
+    if (res.global_banner && res.global_banner.enabled) {
+      document.getElementById('global-banner-text').textContent = res.global_banner.text;
+      const stStyle = res.global_banner.style === 'warning'
+        ? 'bg-amber-50 border-amber-300 text-amber-950'
+        : (res.global_banner.style === 'success'
+          ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+          : 'bg-[#111111] border-[#27272A] text-white');
+      bannerBox.className = `mb-5 rounded-2xl px-5 py-3.5 border text-xs sm:text-sm font-bold flex items-center gap-3 shadow-xs ${stStyle}`;
+    } else {
+      bannerBox.classList.add('hidden');
+    }
+
     populateYearsDropdown(res.years || []);
 
     const st = res.stats || {};
-    const isAdmin = state.user?.role === 'admin';
+    const isStaff = isStaffUser();
     document.getElementById('kpi-facturas').textContent = String(st.facturas || 0);
     document.getElementById('kpi-presupuestos').textContent = String(st.presupuestos || 0);
     document.getElementById('kpi-albaranes').textContent = String(st.albaranes || 0);
 
-    if (isAdmin) {
+    if (isStaff) {
       document.getElementById('kpi-euros-label').textContent = 'Importe Total';
       document.getElementById('kpi-euros').textContent = formatEuros(st.total_euros || 0);
       document.getElementById('kpi-euros-sub').textContent = 'Suma de documentos';
@@ -391,7 +418,7 @@
     }
 
     const unseenPill = document.getElementById('dash-unseen-pill');
-    if (state.user?.role !== 'admin' && (st.unseen || 0) > 0) {
+    if (!isStaff && (st.unseen || 0) > 0) {
       document.getElementById('dash-unseen-text').textContent = `${st.unseen} ${st.unseen === 1 ? 'archivo nuevo' : 'archivos nuevos'}`;
       unseenPill.classList.remove('hidden');
     } else {
@@ -752,8 +779,10 @@
               <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
                 <button type="button" data-client-action="edit" data-id="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Editar</button>
                 <button type="button" data-client-action="resend" data-id="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 cursor-pointer">Reenviar código</button>
-                <button type="button" data-client-action="toggle" data-id="${c.id}" data-active="${suspended ? '1' : '0'}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold ${suspended ? 'text-emerald-800 bg-emerald-50 border-emerald-200' : 'text-amber-800 bg-amber-50 border-amber-200'} border cursor-pointer">${suspended ? 'Reactivar' : 'Suspender'}</button>
-                <button type="button" data-client-action="delete" data-id="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">Eliminar</button>
+                ${isAdminUser() ? `
+                  <button type="button" data-client-action="toggle" data-id="${c.id}" data-active="${suspended ? '1' : '0'}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold ${suspended ? 'text-emerald-800 bg-emerald-50 border-emerald-200' : 'text-amber-800 bg-amber-50 border-amber-200'} border cursor-pointer">${suspended ? 'Reactivar' : 'Suspender'}</button>
+                  <button type="button" data-client-action="delete" data-id="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">Eliminar</button>
+                ` : ''}
               </div>
             </td>
           </tr>
@@ -846,11 +875,171 @@
     openModal('admin-doc-modal');
   }
 
+  async function loadAdminAudit() {
+    const res = await api('admin_activity_logs');
+    if (!res.ok) return;
+    const logs = res.logs || [];
+    const tbody = document.getElementById('admin-audit-tbody');
+    if (logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-sm text-[#71717A]">Sin actividad registrada todavía.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = logs
+      .map((l) => `
+        <tr class="hover:bg-[#F9FAFB]">
+          <td class="py-3 px-5 whitespace-nowrap font-mono text-[11px] text-[#52525B]">${escapeHtml(l.created_at)}</td>
+          <td class="py-3 px-4">
+            <span class="font-bold text-[#18181B]">${escapeHtml(l.actor_name)}</span>
+            <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-[#F4F4F5] text-[#52525B] uppercase font-bold">${escapeHtml(l.actor_role)}</span>
+          </td>
+          <td class="py-3 px-4 font-extrabold text-[#111111]">${escapeHtml(l.action)}</td>
+          <td class="py-3 px-4 text-[#3F3F46]">${escapeHtml(l.details)}</td>
+          <td class="py-3 px-5 text-right font-mono text-[11px] text-[#71717A]">${escapeHtml(l.ip_address || '—')}</td>
+        </tr>
+      `)
+      .join('');
+  }
+
+  async function loadAdminSettings() {
+    const res = await api('admin_get_settings');
+    if (!res.ok || !res.settings) return;
+    const s = res.settings;
+    document.getElementById('set-banner-enabled').checked = s.global_banner_enabled === '1';
+    document.getElementById('set-banner-text').value = s.global_banner_text || '';
+    document.getElementById('set-banner-style').value = s.global_banner_style || 'info';
+    document.getElementById('set-bank-holder').value = s.bank_holder || '';
+    document.getElementById('set-bank-iban').value = s.bank_iban || '';
+    document.getElementById('set-contact-email').value = s.contact_email || '';
+    document.getElementById('set-mail-mode').value = s.mail_mode || 'native';
+    document.getElementById('set-mail-from').value = s.mail_from || '';
+    document.getElementById('set-smtp-host').value = s.smtp_host || '';
+    document.getElementById('set-smtp-port').value = s.smtp_port || '587';
+    document.getElementById('set-smtp-enc').value = s.smtp_encryption || 'tls';
+    document.getElementById('set-smtp-user').value = s.smtp_user || '';
+    document.getElementById('set-smtp-pass').value = '';
+    document.getElementById('set-smtp-fields').classList.toggle('hidden', (s.mail_mode || 'native') !== 'smtp');
+  }
+
+  // Subida Masiva (Lote): analizar varios PDFs y mostrar tabla de revisión
+  async function analyzeBatchFiles(fileList) {
+    const pdfs = [...fileList].filter((f) => f.name.toLowerCase().endsWith('.pdf')).slice(0, 50);
+    if (!pdfs.length) {
+      showToast('Selecciona archivos PDF válidos.', 'error');
+      return;
+    }
+    const prog = document.getElementById('batch-progress-box');
+    prog.classList.remove('hidden');
+    prog.textContent = `Analizando ${pdfs.length} PDFs con lectura automática...`;
+
+    state.batchItems = [];
+    for (let idx = 0; idx < pdfs.length; idx++) {
+      const f = pdfs[idx];
+      prog.textContent = `Analizando archivo ${idx + 1} de ${pdfs.length}: ${f.name}`;
+      const text = await extractPdfFirstPageText(f);
+
+      let docType = 'Factura';
+      let docNumber = '';
+      let docDate = new Date().toISOString().slice(0, 10);
+      let amount = 0;
+      let status = 'Pendiente';
+      let title = f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+      let notes = '';
+      let matchedClientId = 0;
+
+      if (text) {
+        const dm = text.match(/\b(FACTURA|PRESUPUESTO|ALBAR[AÁ]N)\s*:\s*([A-Z0-9\/._-]{4,30})/i);
+        if (dm) {
+          const rt = dm[1].toUpperCase();
+          docType = rt.startsWith('PRE') ? 'Presupuesto' : (rt.startsWith('ALB') ? 'Albarán' : 'Factura');
+          docNumber = dm[2].trim();
+        }
+        const dt = text.match(/\bFECHA\s*:\s*(\d{2})\/(\d{2})\/(\d{4})/i);
+        if (dt) docDate = `${dt[3]}-${dt[2]}-${dt[1]}`;
+        const tot = text.match(/(\d{1,3}(?:\.\d{3})*,\d{2})\s*€/);
+        if (tot) amount = parseFloat(tot[1].replace(/\./g, '').replace(',', '.')) || 0;
+        const pago = text.match(/Forma\s+de\s+Pago\s*:\s*([^\n]+)/i);
+        if (pago) {
+          notes = `Forma de pago: ${pago[1].trim()}`;
+          if (/CONTADO|PAGAD|TARJETA/i.test(pago[1])) status = 'Pagada';
+        }
+        const itemM = text.match(/\b\d{2}\.\d{2}\.\d{4,}\s+([A-ZÁÉÍÓÚÑ0-9: ,.-]{6,85})/i);
+        if (itemM) title = itemM[1].replace(/\s+\d+,\d{2}.*$/, '').trim();
+
+        const nifM = text.match(/\b(?:NIF|CIF|DNI)\s*:\s*([A-Z0-9]{7,12})\b/i);
+        const codeM = text.match(/[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ,.&-]{3,80}\s*\((\d{2,8})\)/);
+        const pNif = nifM ? nifM[1].toUpperCase() : '';
+        const pCode = codeM ? codeM[1] : '';
+        const found = state.clients.find((c) =>
+          (pNif && String(c.cif || '').toUpperCase() === pNif) ||
+          (pCode && String(c.client_code || '') === pCode)
+        );
+        if (found) matchedClientId = Number(found.id);
+      }
+
+      state.batchItems.push({ file: f, docType, docNumber, docDate, amount, status, title, notes, clientId: matchedClientId, uploaded: false });
+    }
+
+    prog.classList.add('hidden');
+    renderBatchQueue();
+  }
+
+  function renderBatchQueue() {
+    const tbody = document.getElementById('batch-queue-tbody');
+    const wrapper = document.getElementById('batch-queue-wrapper');
+    const runBtn = document.getElementById('btn-run-batch-upload');
+    const label = document.getElementById('batch-summary-label');
+
+    if (!state.batchItems.length) {
+      wrapper.classList.add('hidden');
+      runBtn.disabled = true;
+      label.textContent = '0 archivos en cola';
+      return;
+    }
+
+    wrapper.classList.remove('hidden');
+    const clientOpts = '<option value="0">-- Elegir cliente --</option>' +
+      state.clients.map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.cif || c.email)})</option>`).join('');
+
+    tbody.innerHTML = state.batchItems
+      .map((it, i) => `
+        <tr class="${it.uploaded ? 'bg-emerald-50/50' : ''}">
+          <td class="py-2.5 px-3">
+            <p class="font-extrabold text-[#111111] truncate max-w-[200px]">${escapeHtml(it.docNumber || it.file.name)}</p>
+            <p class="text-[11px] text-[#71717A] truncate max-w-[200px]">${escapeHtml(it.title)}</p>
+          </td>
+          <td class="py-2.5 px-3 whitespace-nowrap">
+            <span class="font-bold">${escapeHtml(it.docType)}</span> · ${escapeHtml(formatDate(it.docDate))}
+          </td>
+          <td class="py-2.5 px-3 whitespace-nowrap font-extrabold">${formatEuros(it.amount)}</td>
+          <td class="py-2.5 px-3">
+            <select data-batch-client="${i}" class="px-2 py-1.5 rounded-lg border ${it.clientId ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-400 bg-amber-50'} text-xs font-semibold max-w-[220px] w-full">
+              ${clientOpts}
+            </select>
+          </td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap font-bold">
+            ${it.uploaded ? '<span class="text-emerald-700">✓ Subido</span>' : (it.clientId ? '<span class="text-emerald-700">Listo</span>' : '<span class="text-amber-700">Falta cliente</span>')}
+          </td>
+        </tr>
+      `)
+      .join('');
+
+    state.batchItems.forEach((it, i) => {
+      const sel = tbody.querySelector(`select[data-batch-client="${i}"]`);
+      if (sel) sel.value = String(it.clientId || 0);
+    });
+
+    const ready = state.batchItems.filter((it) => it.clientId > 0 && !it.uploaded).length;
+    label.textContent = `${state.batchItems.length} archivos en cola · ${ready} listos para subir`;
+    runBtn.disabled = ready === 0;
+  }
+
   function switchAdminTab(tab) {
     state.activeAdminTab = tab;
     document.getElementById('panel-documents').classList.toggle('hidden', tab !== 'documents');
     document.getElementById('panel-clients').classList.toggle('hidden', tab !== 'clients');
     document.getElementById('panel-inquiries').classList.toggle('hidden', tab !== 'inquiries');
+    document.getElementById('panel-audit').classList.toggle('hidden', tab !== 'audit');
+    document.getElementById('panel-settings').classList.toggle('hidden', tab !== 'settings');
     document.getElementById('panel-my-inquiries').classList.add('hidden');
 
     document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
@@ -858,10 +1047,15 @@
       btn.className = active
         ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer'
         : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer';
+      if (btn.getAttribute('data-admin-only') === '1' && !isAdminUser()) {
+        btn.classList.add('hidden');
+      }
     });
 
     if (tab === 'clients') loadAdminClients();
     if (tab === 'inquiries') loadAdminInquiries();
+    if (tab === 'audit') loadAdminAudit();
+    if (tab === 'settings') loadAdminSettings();
   }
 
   function switchClientTab(tab) {
@@ -887,27 +1081,35 @@
   async function enterDashboard(user) {
     state.user = user;
     applyTheme(user.theme || 'light');
-    const isAdmin = user.role === 'admin';
+    const isStaff = isStaffUser();
+    const isAdmin = isAdminUser();
 
     document.getElementById('dash-user-name').textContent = user.name || 'Cliente';
     document.getElementById('dash-user-company').textContent = user.cif ? `CIF/DNI: ${user.cif}` : 'Sin CIF/DNI';
     document.getElementById('dash-user-email').textContent = user.email || '';
-    document.getElementById('dash-role-badge').textContent = isAdmin ? 'Administrador Millán' : `Cliente · ${user.client_type || 'Profesional'}`;
+    document.getElementById('dash-role-badge').textContent = isAdmin
+      ? 'Administrador Millán'
+      : (isStaff ? 'Empleado / Comercial' : `Cliente · ${user.client_type || 'Profesional'}`);
 
-    document.getElementById('btn-admin-upload').classList.toggle('hidden', !isAdmin);
-    document.getElementById('admin-tabs-bar').classList.toggle('hidden', !isAdmin);
-    document.getElementById('admin-exec-summary').classList.toggle('hidden', !isAdmin);
-    document.getElementById('client-tabs-bar').classList.toggle('hidden', isAdmin);
-    document.getElementById('admin-client-filter-row').classList.toggle('hidden', !isAdmin);
+    document.getElementById('btn-admin-upload').classList.toggle('hidden', !isStaff);
+    document.getElementById('btn-batch-upload').classList.toggle('hidden', !isStaff);
+    document.getElementById('admin-tabs-bar').classList.toggle('hidden', !isStaff);
+    document.getElementById('admin-exec-summary').classList.toggle('hidden', !isStaff);
+    document.getElementById('client-tabs-bar').classList.toggle('hidden', isStaff);
+    document.getElementById('admin-client-filter-row').classList.toggle('hidden', !isStaff);
 
-    if (isAdmin) {
+    document.querySelectorAll('[data-admin-only="1"]').forEach((el) => {
+      el.classList.toggle('hidden', !isAdmin);
+    });
+
+    if (isStaff) {
       switchAdminTab('documents');
     } else {
       switchClientTab('documents');
     }
     showView('dashboard');
 
-    if (isAdmin) await loadAdminClients();
+    if (isStaff) await loadAdminClients();
     await Promise.all([loadDocuments(), loadNotifications()]);
   }
 
@@ -946,6 +1148,11 @@
           document.getElementById('login-email').value = 'admin@millanchiclana.com';
           document.getElementById('login-password').value = 'Admin2026!';
           showToast('Credenciales de Administrador rellenadas.');
+        } else if (mode === 'empleado') {
+          switchAuthTab('login');
+          document.getElementById('login-email').value = 'comercial@millanchiclana.com';
+          document.getElementById('login-password').value = 'Comercial2026!';
+          showToast('Credenciales de Empleado / Comercial rellenadas.');
         } else {
           switchAuthTab('login');
           document.getElementById('login-email').value = 'cliente@millanchiclana.com';
@@ -1389,11 +1596,115 @@
       await loadAdminClients();
     });
 
-    // Admin tabs & subida PDF
+    // Admin tabs & subida PDF individual + Subida Masiva (Lote) + Ajustes
     document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchAdminTab(btn.getAttribute('data-admin-tab')));
     });
     document.getElementById('btn-admin-upload').addEventListener('click', () => openAdminDocModal(null));
+    document.getElementById('btn-batch-upload').addEventListener('click', () => {
+      state.batchItems = [];
+      document.getElementById('batch-pdf-input').value = '';
+      renderBatchQueue();
+      openModal('batch-upload-modal');
+    });
+
+    const batchDrop = document.getElementById('batch-dropzone');
+    const batchInput = document.getElementById('batch-pdf-input');
+    if (batchDrop && batchInput) {
+      batchInput.addEventListener('change', () => {
+        if (batchInput.files?.length) analyzeBatchFiles(batchInput.files);
+      });
+      ['dragenter', 'dragover'].forEach((ev) => {
+        batchDrop.addEventListener(ev, (e) => {
+          e.preventDefault();
+          batchDrop.classList.add('border-[#111111]', 'bg-[#EDEDEF]');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        batchDrop.addEventListener(ev, (e) => {
+          e.preventDefault();
+          batchDrop.classList.remove('border-[#111111]', 'bg-[#EDEDEF]');
+        });
+      });
+      batchDrop.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files?.length) analyzeBatchFiles(e.dataTransfer.files);
+      });
+    }
+
+    document.getElementById('batch-queue-tbody').addEventListener('change', (e) => {
+      const sel = e.target.closest('select[data-batch-client]');
+      if (!sel) return;
+      const idx = Number(sel.getAttribute('data-batch-client'));
+      if (state.batchItems[idx]) {
+        state.batchItems[idx].clientId = Number(sel.value);
+        renderBatchQueue();
+      }
+    });
+
+    document.getElementById('btn-run-batch-upload').addEventListener('click', async () => {
+      const toUpload = state.batchItems.filter((it) => it.clientId > 0 && !it.uploaded);
+      if (!toUpload.length) return;
+      const prog = document.getElementById('batch-progress-box');
+      const runBtn = document.getElementById('btn-run-batch-upload');
+      runBtn.disabled = true;
+      prog.classList.remove('hidden');
+
+      let okCount = 0;
+      for (let i = 0; i < toUpload.length; i++) {
+        const it = toUpload[i];
+        prog.textContent = `Subiendo ${i + 1} de ${toUpload.length}: ${it.docNumber || it.file.name}...`;
+        const fd = new FormData();
+        fd.append('client_mode', 'existing');
+        fd.append('client_id', String(it.clientId));
+        fd.append('doc_type', it.docType);
+        fd.append('doc_number', it.docNumber);
+        fd.append('doc_date', it.docDate);
+        fd.append('title', it.title || it.file.name);
+        fd.append('amount', String(it.amount || 0));
+        fd.append('status', it.status);
+        fd.append('sede', 'Sede Exposición (N23)');
+        fd.append('notes', it.notes || '');
+        fd.append('pdf_file', it.file);
+
+        const res = await api('admin_create_document', { method: 'POST', formData: fd });
+        if (res.ok) {
+          it.uploaded = true;
+          okCount++;
+        }
+      }
+      prog.classList.add('hidden');
+      renderBatchQueue();
+      showToast(`Subida masiva completada: ${okCount} de ${toUpload.length} PDFs subidos y notificados.`);
+      await Promise.all([loadDocuments(), loadAdminClients()]);
+    });
+
+    // Ajustes del Portal (IBAN, Banner Global, Correo SMTP)
+    document.getElementById('set-mail-mode').addEventListener('change', (e) => {
+      document.getElementById('set-smtp-fields').classList.toggle('hidden', e.target.value !== 'smtp');
+    });
+    document.getElementById('admin-settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await api('admin_save_settings', {
+        method: 'POST',
+        body: {
+          global_banner_enabled: document.getElementById('set-banner-enabled').checked,
+          global_banner_text: document.getElementById('set-banner-text').value.trim(),
+          global_banner_style: document.getElementById('set-banner-style').value,
+          bank_holder: document.getElementById('set-bank-holder').value.trim(),
+          bank_iban: document.getElementById('set-bank-iban').value.trim(),
+          contact_email: document.getElementById('set-contact-email').value.trim(),
+          mail_mode: document.getElementById('set-mail-mode').value,
+          mail_from: document.getElementById('set-mail-from').value.trim(),
+          smtp_host: document.getElementById('set-smtp-host').value.trim(),
+          smtp_port: document.getElementById('set-smtp-port').value,
+          smtp_encryption: document.getElementById('set-smtp-enc').value,
+          smtp_user: document.getElementById('set-smtp-user').value.trim(),
+          smtp_pass: document.getElementById('set-smtp-pass').value,
+        },
+      });
+      showToast(res.ok ? res.message : (res.error || 'Error al guardar ajustes.'), res.ok ? 'success' : 'error');
+      if (res.ok) await loadDocuments();
+    });
     document.querySelectorAll('input[name="client_mode"]').forEach((radio) => {
       radio.addEventListener('change', () => {
         const isNew = document.querySelector('input[name="client_mode"]:checked').value === 'new';
@@ -1474,7 +1785,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
+        ['pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
       }
     });
   }

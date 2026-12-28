@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228161408" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228161408" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228161408" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228161408" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228174925" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228174925" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228174925" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228174925" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228161408" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228174925" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -248,10 +248,19 @@
             </div>
             <div class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3 py-2 border border-white/10">
               <div class="min-w-0">
-                <p class="font-bold text-white truncate">Panel Admin Millán (CRUD PDFs)</p>
+                <p class="font-bold text-white truncate">Panel Admin Millán (Control Total)</p>
                 <p class="text-gray-300 truncate">admin@millanchiclana.com · <code class="text-emerald-300">Admin2026!</code></p>
               </div>
               <button type="button" data-fill-demo="admin" class="px-2.5 py-1.5 rounded-lg bg-white/15 text-white hover:bg-white/25 font-extrabold text-[11px] shrink-0 cursor-pointer">
+                Rellenar
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3 py-2 border border-white/10">
+              <div class="min-w-0">
+                <p class="font-bold text-white truncate">Empleado / Comercial (Sube y responde)</p>
+                <p class="text-gray-300 truncate">comercial@millanchiclana.com · <code class="text-emerald-300">Comercial2026!</code></p>
+              </div>
+              <button type="button" data-fill-demo="empleado" class="px-2.5 py-1.5 rounded-lg bg-white/15 text-white hover:bg-white/25 font-extrabold text-[11px] shrink-0 cursor-pointer">
                 Rellenar
               </button>
             </div>
@@ -362,6 +371,12 @@
          ====================================================================== -->
     <section id="portal-dashboard-view" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
 
+      <!-- Banner de Aviso Global (configurable desde Ajustes del Admin) -->
+      <div id="global-banner-box" class="hidden mb-5 rounded-2xl px-5 py-3.5 border text-xs sm:text-sm font-bold flex items-center gap-3 shadow-xs">
+        <span class="shrink-0">📢</span>
+        <p id="global-banner-text" class="flex-1"></p>
+      </div>
+
       <!-- Cabecera de Usuario -->
       <div class="bg-white rounded-3xl border border-[#E5E7EB] p-5 sm:p-7 shadow-sm mb-6">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -386,9 +401,13 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <button id="btn-admin-upload" type="button" class="hidden inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green shadow-sm cursor-pointer">
+            <button id="btn-admin-upload" type="button" class="hidden inline-flex items-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green shadow-sm cursor-pointer">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-              <span>Subir Factura / Presupuesto / Albarán</span>
+              <span>Subir PDF</span>
+            </button>
+            <button id="btn-batch-upload" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#111111] bg-white hover:bg-[#F4F4F5] border-2 border-[#111111] transition-colors cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+              <span>Subida Masiva (Lote)</span>
             </button>
             <button id="btn-open-profile" type="button" class="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-[#3F3F46] bg-[#EDEDEF] hover:bg-[#E4E4E7] border border-[#DCDCE0] transition-colors cursor-pointer">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -410,7 +429,7 @@
           </button>
         </div>
 
-        <!-- Pestañas exclusivas del Administrador -->
+        <!-- Pestañas exclusivas del Staff / Administrador -->
         <div id="admin-tabs-bar" class="hidden flex flex-wrap items-center gap-2 mt-6 pt-5 border-t border-[#E5E7EB]">
           <button type="button" data-admin-tab="documents" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer">
             Documentos PDF
@@ -420,6 +439,12 @@
           </button>
           <button type="button" data-admin-tab="inquiries" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
             Consultas de Clientes
+          </button>
+          <button type="button" data-admin-tab="audit" data-admin-only="1" class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
+            Actividad / Auditoría
+          </button>
+          <button type="button" data-admin-tab="settings" data-admin-only="1" class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
+            Ajustes (IBAN, Banner y SMTP)
           </button>
         </div>
       </div>
@@ -619,6 +644,131 @@
           <p class="text-xs text-[#52525B]">Mensajes enviados por los clientes desde sus facturas, presupuestos o albaranes.</p>
         </div>
         <div id="admin-inquiries-list" class="divide-y divide-[#F3F4F6]"></div>
+      </div>
+
+      <!-- PANEL SOLO ADMIN: REGISTRO DE ACTIVIDAD / AUDITORÍA -->
+      <div id="panel-audit" class="hidden bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB]">
+          <h2 class="text-base font-extrabold text-[#18181B]">Registro de Actividad y Auditoría</h2>
+          <p class="text-xs text-[#52525B]">Últimos 100 eventos: accesos, aperturas y descargas de PDFs, aceptaciones y cambios.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] font-extrabold uppercase tracking-wider text-[#52525B]">
+                <th class="py-3 px-5">Fecha y Hora</th>
+                <th class="py-3 px-4">Usuario / Rol</th>
+                <th class="py-3 px-4">Acción</th>
+                <th class="py-3 px-4">Detalle</th>
+                <th class="py-3 px-5 text-right">IP</th>
+              </tr>
+            </thead>
+            <tbody id="admin-audit-tbody" class="divide-y divide-[#F3F4F6]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PANEL SOLO ADMIN: AJUSTES DEL PORTAL (IBAN, BANNER GLOBAL Y CORREO SMTP) -->
+      <div id="panel-settings" class="hidden bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB]">
+          <h2 class="text-base font-extrabold text-[#18181B]">Ajustes del Portal (IBAN, Banner Global y Correo)</h2>
+          <p class="text-xs text-[#52525B]">Configura datos bancarios, avisos globales y envío de correo sin tocar código.</p>
+        </div>
+        <form id="admin-settings-form" class="p-6 space-y-6">
+          <!-- 1. Banner Global -->
+          <div class="p-5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-[#18181B]">1. Banner de Aviso Global</h3>
+              <label class="inline-flex items-center gap-2 text-xs font-extrabold cursor-pointer">
+                <input id="set-banner-enabled" type="checkbox" class="w-4 h-4 accent-[#111111]" />
+                <span>Mostrar banner en el portal</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div class="sm:col-span-3">
+                <label for="set-banner-text" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Texto del aviso</label>
+                <input id="set-banner-text" type="text" maxlength="300" placeholder="Ej. Aviso: el viernes 13 de junio cerramos por festivo local en Chiclana." class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+              <div>
+                <label for="set-banner-style" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Estilo</label>
+                <select id="set-banner-style" class="w-full px-3 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold">
+                  <option value="info">Informativo (Negro/Gris)</option>
+                  <option value="warning">Aviso (Ámbar)</option>
+                  <option value="success">Novedad (Verde)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Datos Bancarios y Contacto -->
+          <div class="p-5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
+            <h3 class="text-sm font-extrabold text-[#18181B]">2. Datos para Transferencia y Contacto</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="set-bank-holder" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Titular de la cuenta</label>
+                <input id="set-bank-holder" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+              <div>
+                <label for="set-bank-iban" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">IBAN Oficial</label>
+                <input id="set-bank-iban" type="text" placeholder="ES00 0000 0000 0000 0000 0000" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm font-mono uppercase" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="set-contact-email" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Email de recepción de consultas y avisos</label>
+                <input id="set-contact-email" type="email" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Configuración de Correo (mail() nativo o SMTP) -->
+          <div class="p-5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
+            <h3 class="text-sm font-extrabold text-[#18181B]">3. Envío de Correos Electrónicos (Códigos y Avisos)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="set-mail-mode" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Modo de envío</label>
+                <select id="set-mail-mode" class="w-full px-3 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold">
+                  <option value="native">mail() nativo del servidor (por defecto)</option>
+                  <option value="smtp">Servidor SMTP personalizado</option>
+                </select>
+              </div>
+              <div>
+                <label for="set-mail-from" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Correo remitente (From)</label>
+                <input id="set-mail-from" type="email" placeholder="web@millanchiclana.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+            </div>
+            <div id="set-smtp-fields" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2">
+              <div class="sm:col-span-2">
+                <label for="set-smtp-host" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Host SMTP</label>
+                <input id="set-smtp-host" type="text" placeholder="smtp.millanchiclana.com" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+              <div>
+                <label for="set-smtp-port" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Puerto</label>
+                <input id="set-smtp-port" type="number" value="587" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+              <div>
+                <label for="set-smtp-enc" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Cifrado</label>
+                <select id="set-smtp-enc" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold">
+                  <option value="tls">STARTTLS (587)</option>
+                  <option value="ssl">SSL (465)</option>
+                  <option value="none">Sin cifrado</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label for="set-smtp-user" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Usuario SMTP</label>
+                <input id="set-smtp-user" type="text" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="set-smtp-pass" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Contraseña SMTP (dejar vacío para conservar)</label>
+                <input id="set-smtp-pass" type="password" placeholder="••••••••" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit" class="px-6 py-3 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green cursor-pointer">
+              Guardar Ajustes del Portal
+            </button>
+          </div>
+        </form>
       </div>
     </section>
   </main>
@@ -820,7 +970,59 @@
   </div>
 
   <!-- ========================================================================
-       MODAL: DESCARGA MASIVA EN ZIP POR TRIMESTRE O AÑO (GESTORÍA)
+       MODAL STAFF: SUBIDA MASIVA DE PDFs EN LOTE (10-50 ARCHIVOS)
+       ======================================================================== -->
+  <div id="batch-upload-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-3xl max-w-5xl w-full shadow-2xl border border-[#E5E7EB] my-auto overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold">Subida Masiva de Facturas, Presupuestos y Albaranes (Lote)</h3>
+          <p class="text-xs text-gray-300">Arrastra hasta 50 PDFs: leemos cada archivo, emparejamos el cliente por NIF/Código y los subimos todos de golpe</p>
+        </div>
+        <button type="button" data-close-modal="batch-upload-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 overflow-y-auto flex-1">
+        <div id="batch-dropzone" class="relative rounded-2xl border-2 border-dashed border-[#A1A1AA] hover:border-[#111111] bg-[#F9FAFB] p-6 text-center transition-colors cursor-pointer">
+          <input id="batch-pdf-input" type="file" multiple accept="application/pdf,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+          <p class="text-sm font-extrabold text-[#18181B]">Arrastra aquí múltiples PDFs o haz clic para seleccionarlos</p>
+          <p class="text-xs text-[#71717A] mt-1">Se analizará automáticamente cada factura para detectar cliente, nº documento, fecha, importe y estado.</p>
+        </div>
+
+        <div id="batch-progress-box" class="hidden p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E5E7EB] text-xs font-extrabold text-[#111111]"></div>
+
+        <div id="batch-queue-wrapper" class="hidden overflow-x-auto rounded-2xl border border-[#E5E7EB]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[10px] font-extrabold uppercase text-[#52525B]">
+                <th class="py-2.5 px-3">Archivo / Nº Doc</th>
+                <th class="py-2.5 px-3">Tipo y Fecha</th>
+                <th class="py-2.5 px-3">Importe</th>
+                <th class="py-2.5 px-3">Cliente Emparejado</th>
+                <th class="py-2.5 px-3 text-right">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="batch-queue-tbody" class="divide-y divide-[#F3F4F6]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-[#F9FAFB] border-t border-[#E5E7EB] flex items-center justify-between gap-3 shrink-0">
+        <span id="batch-summary-label" class="text-xs font-bold text-[#52525B]">0 archivos en cola</span>
+        <div class="flex items-center gap-2">
+          <button type="button" data-close-modal="batch-upload-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#EDEDEF] cursor-pointer">Cerrar</button>
+          <button id="btn-run-batch-upload" type="button" disabled class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green disabled:opacity-40 cursor-pointer">
+            Subir todos los PDFs válidos
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL: DESCARGA MASIVA EN ZIP POR TRIMESTRE O AÑO
        ======================================================================== -->
   <div id="zip-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="zip-modal-title">
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">

@@ -1,1 +1,1 @@
-feat: mostrar cartel de transicion Contrasena correcta entrando con indicador de carga al iniciar sesion
+feat: añadir subida masiva de PDFs en lote, rol Empleado/Comercial, aviso factura pagada, banner global, auditoria y ajustes IBAN/SMTP
