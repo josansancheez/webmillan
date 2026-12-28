@@ -1,1 +1,1 @@
-feat: añadir campos obligatorios de usuario (razon social/nombre, CIF/DNI, domicilio, email) y telefono opcional en Portal de Clientes
+style: ocultar enlaces de navegacion general en el navbar del Portal de Clientes
