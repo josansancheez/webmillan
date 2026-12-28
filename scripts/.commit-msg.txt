@@ -1,1 +1,1 @@
-feat: añadir descarga ZIP por trimestre/año para gestoria, rechazo/modificacion de presupuestos y drag&drop PDF inteligente
+feat: añadir gestion avanzada de clientes, bloqueo anti-fuerza bruta, RGPD, datos transferencia, respuestas admin, modo oscuro y PWA

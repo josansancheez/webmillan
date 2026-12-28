@@ -10,11 +10,16 @@
   <meta name="description" content="Área privada de clientes de Millán Chiclana. Consulta, visualiza en PDF y descarga tus facturas, presupuestos y albaranes organizados por mes y año." />
   <meta name="author" content="Millán Servicios Montajes e Interiorismos S.L." />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#111111" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
+  <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228155557" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228155557" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228155557" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228155557" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228160749" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228160749" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228160749" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228160749" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,7 +52,31 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228155557" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228160749" />
+  <style>
+    /* Modo Oscuro del Portal de Clientes */
+    html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
+    html.portal-dark header { background-color: rgba(24, 24, 27, 0.95) !important; border-color: #27272A !important; }
+    html.portal-dark .bg-white { background-color: #18181B !important; color: #F4F4F5 !important; }
+    html.portal-dark .bg-\[\#F9FAFB\], html.portal-dark .bg-\[\#F4F4F5\], html.portal-dark .bg-\[\#EDEDEF\] {
+      background-color: #27272A !important; color: #E4E4E7 !important;
+    }
+    html.portal-dark .border-\[\#E5E7EB\], html.portal-dark .border-\[\#D1D5DB\], html.portal-dark .border-\[\#DCDCE0\], html.portal-dark .border-\[\#F3F4F6\] {
+      border-color: #3F3F46 !important;
+    }
+    html.portal-dark .divide-\[\#F3F4F6\] > :not([hidden]) ~ :not([hidden]) { border-color: #27272A !important; }
+    html.portal-dark .text-\[\#18181B\], html.portal-dark .text-\[\#111111\] { color: #FAFAFA !important; }
+    html.portal-dark .text-\[\#3F3F46\], html.portal-dark .text-\[\#52525B\], html.portal-dark .text-\[\#71717A\] { color: #A1A1AA !important; }
+    html.portal-dark input, html.portal-dark select, html.portal-dark textarea {
+      background-color: #27272A !important; color: #FAFAFA !important; border-color: #3F3F46 !important;
+    }
+    html.portal-dark header img { filter: brightness(0) invert(1); }
+  </style>
+  <script>
+    if (localStorage.getItem('millan_portal_theme') === 'dark') {
+      document.documentElement.classList.add('portal-dark');
+    }
+  </script>
 </head>
 <body class="bg-[#F9FAFB] text-[#18181B] font-sans antialiased selection:bg-[#111111] selection:text-white min-h-screen flex flex-col">
 
@@ -80,6 +109,12 @@
         </a>
 
         <div class="flex items-center gap-2.5 shrink-0">
+          <!-- Botón Instalar App PWA (aparece si el navegador lo permite) -->
+          <button id="btn-install-pwa" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-[#EDEDEF] hover:bg-[#E4E4E7] border border-[#D4D4D8] cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            <span class="hidden sm:inline">Instalar App</span>
+          </button>
+
           <!-- Campana de Notificaciones (solo visible con sesión iniciada) -->
           <div id="notif-wrapper" class="hidden relative">
             <button
@@ -171,8 +206,8 @@
             </ul>
           </div>
 
-          <!-- Cuentas de demostración para probar los 3 escenarios -->
-          <div class="rounded-2xl bg-white/5 border border-white/15 p-4 space-y-2 text-xs">
+          <!-- Cuentas de demostración (visibles solo en entorno local) -->
+          <div id="demo-accounts-box" class="rounded-2xl bg-white/5 border border-white/15 p-4 space-y-2 text-xs">
             <p class="font-extrabold uppercase tracking-wider text-[#D4D4D8] mb-1">
               Accesos de prueba (entorno desarrollo)
             </p>
@@ -289,6 +324,13 @@
                 </div>
               </div>
 
+              <label class="flex items-start gap-2.5 p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] text-xs cursor-pointer">
+                <input id="act-privacy" type="checkbox" required class="mt-0.5 w-4 h-4 accent-[#111111] cursor-pointer" />
+                <span class="text-[#3F3F46]">
+                  He leído y acepto la <a href="politica-privacidad.html" target="_blank" class="underline font-extrabold text-[#111111]">Política de Privacidad (RGPD)</a> de Millán Servicios Montajes e Interiorismos S.L. para el acceso a mi documentación digital. *
+                </span>
+              </label>
+
               <button type="submit" class="w-full py-3.5 px-6 rounded-xl text-sm font-extrabold btn-primary-green cursor-pointer">
                 Activar contraseña y entrar &rarr;
               </button>
@@ -341,6 +383,16 @@
           </div>
         </div>
 
+        <!-- Pestañas exclusivas del Cliente -->
+        <div id="client-tabs-bar" class="hidden flex flex-wrap items-center gap-2 mt-6 pt-5 border-t border-[#E5E7EB]">
+          <button type="button" data-client-tab="documents" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer">
+            Mis Documentos PDF
+          </button>
+          <button type="button" data-client-tab="my-inquiries" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
+            Mis Consultas y Respuestas
+          </button>
+        </div>
+
         <!-- Pestañas exclusivas del Administrador -->
         <div id="admin-tabs-bar" class="hidden flex flex-wrap items-center gap-2 mt-6 pt-5 border-t border-[#E5E7EB]">
           <button type="button" data-admin-tab="documents" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer">
@@ -352,6 +404,26 @@
           <button type="button" data-admin-tab="inquiries" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
             Consultas de Clientes
           </button>
+        </div>
+      </div>
+
+      <!-- Resumen Ejecutivo del Administrador -->
+      <div id="admin-exec-summary" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+        <div class="rounded-2xl bg-[#111111] text-white p-4 border border-[#27272A]">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-gray-300">Consultas sin responder</p>
+          <p id="exec-open-inquiries" class="text-2xl font-extrabold mt-1">0</p>
+        </div>
+        <div class="rounded-2xl bg-[#111111] text-white p-4 border border-[#27272A]">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Presupuestos pendientes</p>
+          <p id="exec-pending-quotes" class="text-2xl font-extrabold mt-1">0</p>
+        </div>
+        <div class="rounded-2xl bg-[#111111] text-white p-4 border border-[#27272A]">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Clientes sin activar clave</p>
+          <p id="exec-pending-clients" class="text-2xl font-extrabold mt-1">0</p>
+        </div>
+        <div class="rounded-2xl bg-[#111111] text-white p-4 border border-[#27272A]">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Facturas pendientes cobro</p>
+          <p id="exec-pending-invoices" class="text-2xl font-extrabold mt-1">0</p>
         </div>
       </div>
 
@@ -373,9 +445,9 @@
           <p class="text-[11px] text-[#71717A] mt-1">Entregas y retiradas</p>
         </div>
         <div class="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-sm">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Importe Total</p>
+          <p id="kpi-euros-label" class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Pendiente de Pago</p>
           <p id="kpi-euros" class="text-2xl sm:text-3xl font-extrabold text-[#18181B] mt-1">0,00 €</p>
-          <p class="text-[11px] text-[#71717A] mt-1">Suma de documentos</p>
+          <p id="kpi-euros-sub" class="text-[11px] text-[#71717A] mt-1">Facturas pendientes</p>
         </div>
       </div>
 
@@ -475,12 +547,35 @@
         </div>
       </div>
 
+      <!-- PANEL CLIENTE: MIS CONSULTAS Y RESPUESTAS -->
+      <div id="panel-my-inquiries" class="hidden bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB]">
+          <h2 class="text-base font-extrabold text-[#18181B]">Mis Consultas y Respuestas de Millán Chiclana</h2>
+          <p class="text-xs text-[#52525B]">Historial de preguntas y solicitudes de modificación enviadas sobre tus documentos.</p>
+        </div>
+        <div id="client-inquiries-list" class="divide-y divide-[#F3F4F6]"></div>
+      </div>
+
       <!-- PANEL ADMIN: CLIENTES -->
       <div id="panel-clients" class="hidden bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between">
+        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] space-y-3">
           <div>
             <h2 class="text-base font-extrabold text-[#18181B]">Clientes del Portal</h2>
             <p class="text-xs text-[#52525B]">Se crean automáticamente al subir su primera factura, presupuesto o albarán.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="admin-client-search" type="search" placeholder="Buscar por razón social, CIF/DNI o correo..." class="px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-xs sm:text-sm" />
+            <select id="admin-client-type-filter" class="px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-xs sm:text-sm font-semibold">
+              <option value="all">Todos los tipos</option>
+              <option value="Profesional">Profesional / Empresa</option>
+              <option value="Particular">Particular</option>
+            </select>
+            <select id="admin-client-status-filter" class="px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-xs sm:text-sm font-semibold">
+              <option value="all">Todos los estados</option>
+              <option value="active">Activos (clave configurada)</option>
+              <option value="pending">Pendientes de activar clave</option>
+              <option value="suspended">Suspendidos</option>
+            </select>
           </div>
         </div>
         <div class="overflow-x-auto">
@@ -602,9 +697,16 @@
               <label for="adoc-new-address" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Domicilio *</label>
               <input id="adoc-new-address" name="new_client_address" type="text" placeholder="Calle, número, código postal y localidad" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
             </div>
-            <div class="sm:col-span-2">
+            <div>
               <label for="adoc-new-phone" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono (opcional)</label>
               <input id="adoc-new-phone" name="new_client_phone" type="tel" placeholder="Ej. 600 123 456" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            </div>
+            <div>
+              <label for="adoc-new-type" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Tipo de cliente</label>
+              <select id="adoc-new-type" name="new_client_type" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold">
+                <option value="Profesional">Profesional / Empresa</option>
+                <option value="Particular">Particular</option>
+              </select>
             </div>
           </div>
         </div>
@@ -859,17 +961,25 @@
           </div>
         </label>
 
-        <!-- Cierre de Sesión Automático -->
-        <div>
-          <label for="prof-session-timeout" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Cierre de sesión automático</label>
-          <select id="prof-session-timeout" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm font-semibold">
-            <option value="on_close">Al cerrar la app / navegador</option>
-            <option value="1h">Pasada 1 hora</option>
-            <option value="1d">Pasado 1 día</option>
-            <option value="1w">Pasada 1 semana</option>
-            <option value="never">No cerrar nunca</option>
-          </select>
-          <p class="text-[11px] text-[#71717A] mt-1">Elige cuándo quieres que se cierre tu sesión automáticamente por seguridad.</p>
+        <!-- Cierre de Sesión Automático y Tema -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="prof-session-timeout" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Cierre de sesión automático</label>
+            <select id="prof-session-timeout" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm font-semibold">
+              <option value="on_close">Al cerrar la app / navegador</option>
+              <option value="1h">Pasada 1 hora</option>
+              <option value="1d">Pasado 1 día</option>
+              <option value="1w">Pasada 1 semana</option>
+              <option value="never">No cerrar nunca</option>
+            </select>
+          </div>
+          <div>
+            <label for="prof-theme" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Apariencia del portal</label>
+            <select id="prof-theme" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm font-semibold">
+              <option value="light">Modo Claro</option>
+              <option value="dark">Modo Oscuro</option>
+            </select>
+          </div>
         </div>
 
         <div>
@@ -919,11 +1029,62 @@
           <label for="acli-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico *</label>
           <input id="acli-email" type="email" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
         </div>
+        <div>
+          <label for="acli-type" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Tipo de cliente</label>
+          <select id="acli-type" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-semibold">
+            <option value="Profesional">Profesional / Empresa</option>
+            <option value="Particular">Particular</option>
+          </select>
+        </div>
         <div class="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2.5">
           <button type="button" data-close-modal="admin-client-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
           <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Guardar Cliente</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL CLIENTE: DATOS PARA TRANSFERENCIA BANCARIA -->
+  <div id="bank-transfer-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Datos para Transferencia</h3>
+          <p id="bank-doc-subtitle" class="text-xs text-gray-300"></p>
+        </div>
+        <button type="button" data-close-modal="bank-transfer-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-6 space-y-4 text-sm">
+        <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB]">
+          <span class="block text-[11px] font-extrabold uppercase text-[#71717A]">Titular de la cuenta</span>
+          <p id="bank-holder" class="font-extrabold text-[#18181B] mt-0.5"></p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="block text-[11px] font-extrabold uppercase text-[#71717A]">IBAN</span>
+            <p id="bank-iban" class="font-mono font-extrabold text-[#111111] text-xs sm:text-sm mt-0.5 break-all"></p>
+          </div>
+          <button id="btn-copy-iban" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#111111] text-white hover:bg-[#27272A] shrink-0 cursor-pointer">Copiar</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB]">
+            <span class="block text-[11px] font-extrabold uppercase text-[#71717A]">Importe</span>
+            <p id="bank-amount" class="font-extrabold text-base text-[#111111] mt-0.5"></p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between gap-1">
+            <div class="min-w-0">
+              <span class="block text-[11px] font-extrabold uppercase text-[#71717A]">Concepto</span>
+              <p id="bank-concept" class="font-mono font-extrabold text-xs text-[#111111] mt-0.5 truncate"></p>
+            </div>
+            <button id="btn-copy-concept" type="button" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-[#EDEDEF] text-[#111111] shrink-0 cursor-pointer">Copiar</button>
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end">
+          <button type="button" data-close-modal="bank-transfer-modal" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Entendido</button>
+        </div>
+      </div>
     </div>
   </div>
 

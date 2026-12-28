@@ -1,0 +1,19 @@
+{
+  "name": "Portal de Clientes — Millán Chiclana",
+  "short_name": "Millán Clientes",
+  "description": "Consulta y descarga tus facturas, presupuestos y albaranes en PDF de Millán Chiclana.",
+  "start_url": "/portal-clientes.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/assets/img/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
