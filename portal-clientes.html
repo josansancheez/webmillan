@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228215431" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228215431" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228215431" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228215431" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228215637" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228215637" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228215637" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228215637" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228215431" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228215637" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -1238,15 +1238,15 @@
   <!-- ========================================================================
        MODAL: PERFIL Y PREFERENCIA DE AVISOS POR EMAIL
        ======================================================================== -->
-  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
-    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
-      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between shrink-0">
         <h3 class="text-base font-extrabold">Configuración del perfil</h3>
         <button type="button" data-close-modal="profile-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <form id="profile-form" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto" novalidate>
+      <form id="profile-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1" novalidate>
         <div id="profile-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
         <div>
           <label for="prof-name" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Razón social o Nombre y apellidos <span class="text-red-600">*</span></label>
@@ -1343,15 +1343,15 @@
   </div>
 
   <!-- MODAL ADMIN: EDITAR DATOS DE CLIENTE -->
-  <div id="admin-client-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
-    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
-      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+  <div id="admin-client-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between shrink-0">
         <h3 id="admin-client-modal-title" class="text-base font-extrabold">Editar Datos de Cliente</h3>
         <button type="button" data-close-modal="admin-client-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <form id="admin-client-form" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto" novalidate>
+      <form id="admin-client-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1" novalidate>
         <input type="hidden" id="acli-id" value="" />
         <div id="admin-client-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
         <div>
@@ -1502,7 +1502,7 @@
   <script src="assets/js/geo-data.js?v=20261228213415"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261228215431"></script>
+  <script src="assets/js/main.js?v=20261228215637"></script>
   <script src="assets/js/portal.js?v=20261228010939"></script>
 </body>
 </html>

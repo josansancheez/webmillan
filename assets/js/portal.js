@@ -290,8 +290,23 @@
     document.getElementById('notif-wrapper').classList.toggle('hidden', name !== 'dashboard');
   }
 
+  const ALL_MODAL_IDS = [
+    'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'batch-upload-modal',
+    'zip-modal', 'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal',
+    'profile-modal', 'delete-modal',
+  ];
+
+  function syncBodyScrollLock() {
+    const anyOpen = ALL_MODAL_IDS.some((mid) => {
+      const m = document.getElementById(mid);
+      return m && !m.classList.contains('hidden');
+    });
+    document.body.style.overflow = anyOpen ? 'hidden' : '';
+  }
+
   function openModal(id) {
     document.getElementById(id)?.classList.remove('hidden');
+    syncBodyScrollLock();
   }
 
   function closeModal(id) {
@@ -300,6 +315,7 @@
     if (id === 'pdf-viewer-modal') {
       document.getElementById('pdf-viewer-iframe').src = 'about:blank';
     }
+    syncBodyScrollLock();
   }
 
   function setAuthMessage(errorMsg = '', infoMsg = '') {
