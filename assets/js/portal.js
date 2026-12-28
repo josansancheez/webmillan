@@ -430,22 +430,27 @@
           <tr class="hover:bg-[#F9FAFB]">
             <td class="py-3.5 px-5">
               <p class="font-extrabold text-[#18181B]">${escapeHtml(c.name)}</p>
-              <p class="text-xs text-[#52525B]">${escapeHtml(c.company || 'Particular')}${c.cif ? ' · ' + escapeHtml(c.cif) : ''}</p>
+              <p class="text-xs font-mono font-bold text-[#52525B]">CIF/DNI: ${escapeHtml(c.cif || '—')}</p>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-[#3F3F46] max-w-xs">
+              ${escapeHtml(c.address || '—')}
             </td>
             <td class="py-3.5 px-4 text-xs">
               <p class="font-semibold text-[#18181B]">${escapeHtml(c.email)}</p>
-              <p class="text-[#52525B]">${escapeHtml(c.phone || '—')}</p>
+              <p class="text-[#52525B]">${escapeHtml(c.phone || 'Sin teléfono')}</p>
             </td>
             <td class="py-3.5 px-4">
               <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border ${active ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">
-                ${active ? 'Contraseña activa' : 'Pendiente activar contraseña'}
+                ${active ? 'Activa' : 'Pendiente'}
               </span>
             </td>
-            <td class="py-3.5 px-4 text-xs font-bold text-[#3F3F46]">
-              ${Number(c.email_notifications) === 1 ? 'Activados' : 'Desactivados'}
-            </td>
-            <td class="py-3.5 px-5 text-right font-extrabold text-[#111111]">
+            <td class="py-3.5 px-4 text-right font-extrabold text-[#111111]">
               ${c.doc_count}
+            </td>
+            <td class="py-3.5 px-5 text-right">
+              <button type="button" data-edit-client="${c.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">
+                Editar
+              </button>
             </td>
           </tr>
         `;
@@ -542,7 +547,7 @@
     const isAdmin = user.role === 'admin';
 
     document.getElementById('dash-user-name').textContent = user.name || 'Cliente';
-    document.getElementById('dash-user-company').textContent = user.company || 'Cuenta Particular';
+    document.getElementById('dash-user-company').textContent = user.cif ? `CIF/DNI: ${user.cif}` : 'Sin CIF/DNI';
     document.getElementById('dash-user-email').textContent = user.email || '';
     document.getElementById('dash-role-badge').textContent = isAdmin ? 'Administrador Millán' : 'Área de Cliente';
 
@@ -797,8 +802,10 @@
     document.getElementById('btn-open-profile').addEventListener('click', () => {
       if (!state.user) return;
       document.getElementById('prof-name').value = state.user.name || '';
-      document.getElementById('prof-company').value = state.user.company || '';
+      document.getElementById('prof-cif').value = state.user.cif || '';
+      document.getElementById('prof-address').value = state.user.address || '';
       document.getElementById('prof-phone').value = state.user.phone || '';
+      document.getElementById('prof-email').value = state.user.email || '';
       document.getElementById('prof-email-notif').checked = !!state.user.email_notifications;
       document.getElementById('prof-password').value = '';
       document.getElementById('profile-error').classList.add('hidden');
@@ -812,7 +819,8 @@
         method: 'POST',
         body: {
           name: document.getElementById('prof-name').value.trim(),
-          company: document.getElementById('prof-company').value.trim(),
+          cif: document.getElementById('prof-cif').value.trim(),
+          address: document.getElementById('prof-address').value.trim(),
           phone: document.getElementById('prof-phone').value.trim(),
           email_notifications: document.getElementById('prof-email-notif').checked,
           new_password: document.getElementById('prof-password').value,
@@ -825,9 +833,50 @@
       }
       state.user = res.user;
       document.getElementById('dash-user-name').textContent = state.user.name;
-      document.getElementById('dash-user-company').textContent = state.user.company || 'Cuenta Particular';
+      document.getElementById('dash-user-company').textContent = state.user.cif ? `CIF/DNI: ${state.user.cif}` : 'Sin CIF/DNI';
       closeModal('profile-modal');
       showToast(res.message);
+    });
+
+    // Admin: Editar datos de cliente
+    document.getElementById('admin-clients-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-edit-client]');
+      if (!btn) return;
+      const cid = Number(btn.getAttribute('data-edit-client'));
+      const c = state.clients.find((x) => Number(x.id) === cid);
+      if (!c) return;
+      document.getElementById('acli-id').value = String(c.id);
+      document.getElementById('acli-name').value = c.name || '';
+      document.getElementById('acli-cif').value = c.cif || '';
+      document.getElementById('acli-address').value = c.address || '';
+      document.getElementById('acli-phone').value = c.phone || '';
+      document.getElementById('acli-email').value = c.email || '';
+      document.getElementById('admin-client-error').classList.add('hidden');
+      openModal('admin-client-modal');
+    });
+    document.getElementById('admin-client-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('admin-client-error');
+      err.classList.add('hidden');
+      const res = await api('admin_update_client', {
+        method: 'POST',
+        body: {
+          id: Number(document.getElementById('acli-id').value),
+          name: document.getElementById('acli-name').value.trim(),
+          cif: document.getElementById('acli-cif').value.trim(),
+          address: document.getElementById('acli-address').value.trim(),
+          phone: document.getElementById('acli-phone').value.trim(),
+          email: document.getElementById('acli-email').value.trim(),
+        },
+      });
+      if (!res.ok) {
+        err.textContent = res.error;
+        err.classList.remove('hidden');
+        return;
+      }
+      closeModal('admin-client-modal');
+      showToast(res.message);
+      await loadAdminClients();
     });
 
     // Admin tabs & subida PDF
@@ -889,7 +938,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['pdf-viewer-modal', 'admin-doc-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
+        ['pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
       }
     });
   }

@@ -11,10 +11,10 @@
   <meta name="author" content="Millán Servicios Montajes e Interiorismos S.L." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228012626" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228012626" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228012626" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228012626" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228013000" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228013000" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228013000" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228013000" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,7 +47,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228012626" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228013000" />
 </head>
 <body class="bg-[#F9FAFB] text-[#18181B] font-sans antialiased selection:bg-[#111111] selection:text-white min-h-screen flex flex-col">
 
@@ -489,11 +489,12 @@
           <table class="w-full text-left border-collapse text-sm">
             <thead>
               <tr class="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] font-extrabold uppercase tracking-wider text-[#52525B]">
-                <th class="py-3 px-5">Cliente / Empresa</th>
+                <th class="py-3 px-5">Razón Social / Nombre y CIF/DNI</th>
+                <th class="py-3 px-4">Domicilio</th>
                 <th class="py-3 px-4">Correo y Teléfono</th>
                 <th class="py-3 px-4">Acceso</th>
-                <th class="py-3 px-4">Avisos Email</th>
-                <th class="py-3 px-5 text-right">Documentos</th>
+                <th class="py-3 px-4 text-right">Docs</th>
+                <th class="py-3 px-5 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody id="admin-clients-tbody" class="divide-y divide-[#F3F4F6]"></tbody>
@@ -584,10 +585,26 @@
           </div>
 
           <div id="adoc-new-client-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input id="adoc-new-name" name="new_client_name" type="text" placeholder="Nombre del cliente *" class="px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
-            <input id="adoc-new-email" name="new_client_email" type="email" placeholder="Correo electrónico *" class="px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
-            <input id="adoc-new-company" name="new_client_company" type="text" placeholder="Empresa (opcional)" class="px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
-            <input id="adoc-new-phone" name="new_client_phone" type="tel" placeholder="Teléfono (opcional)" class="px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            <div class="sm:col-span-2">
+              <label for="adoc-new-name" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Razón social o Nombre y apellidos *</label>
+              <input id="adoc-new-name" name="new_client_name" type="text" placeholder="Ej. Reformas Bahía S.L. o Juan Pérez García" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            </div>
+            <div>
+              <label for="adoc-new-cif" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">CIF o DNI *</label>
+              <input id="adoc-new-cif" name="new_client_cif" type="text" placeholder="Ej. B11223344 o 12345678A" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm uppercase" />
+            </div>
+            <div>
+              <label for="adoc-new-email" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico *</label>
+              <input id="adoc-new-email" name="new_client_email" type="email" placeholder="cliente@empresa.com" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="adoc-new-address" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Domicilio *</label>
+              <input id="adoc-new-address" name="new_client_address" type="text" placeholder="Calle, número, código postal y localidad" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="adoc-new-phone" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono (opcional)</label>
+              <input id="adoc-new-phone" name="new_client_phone" type="tel" placeholder="Ej. 600 123 456" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            </div>
           </div>
         </div>
 
@@ -703,18 +720,26 @@
       <form id="profile-form" class="p-6 space-y-4" novalidate>
         <div id="profile-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
         <div>
-          <label for="prof-name" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Nombre completo *</label>
+          <label for="prof-name" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Razón social o Nombre y apellidos *</label>
           <input id="prof-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="prof-company" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Empresa</label>
-            <input id="prof-company" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+            <label for="prof-cif" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">CIF o DNI *</label>
+            <input id="prof-cif" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm uppercase" />
           </div>
           <div>
-            <label for="prof-phone" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono</label>
+            <label for="prof-phone" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono (opcional)</label>
             <input id="prof-phone" type="tel" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
           </div>
+        </div>
+        <div>
+          <label for="prof-address" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Domicilio *</label>
+          <input id="prof-address" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+        </div>
+        <div>
+          <label for="prof-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico</label>
+          <input id="prof-email" type="email" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F3F4F6] text-[#71717A] text-sm cursor-not-allowed" />
         </div>
 
         <!-- Interruptor de Email Automático Opcional -->
@@ -734,6 +759,48 @@
         <div class="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2.5">
           <button type="button" data-close-modal="profile-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
           <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Guardar Preferencias</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ADMIN: EDITAR DATOS DE CLIENTE -->
+  <div id="admin-client-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Editar Datos de Cliente</h3>
+        <button type="button" data-close-modal="admin-client-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="admin-client-form" class="p-6 space-y-4" novalidate>
+        <input type="hidden" id="acli-id" value="" />
+        <div id="admin-client-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+        <div>
+          <label for="acli-name" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Razón social o Nombre y apellidos *</label>
+          <input id="acli-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="acli-cif" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">CIF o DNI *</label>
+            <input id="acli-cif" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm uppercase" />
+          </div>
+          <div>
+            <label for="acli-phone" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono (opcional)</label>
+            <input id="acli-phone" type="tel" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+          </div>
+        </div>
+        <div>
+          <label for="acli-address" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Domicilio *</label>
+          <input id="acli-address" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+        </div>
+        <div>
+          <label for="acli-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico *</label>
+          <input id="acli-email" type="email" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+        </div>
+        <div class="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2.5">
+          <button type="button" data-close-modal="admin-client-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Guardar Cliente</button>
         </div>
       </form>
     </div>

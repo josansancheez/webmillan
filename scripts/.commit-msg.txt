@@ -1,1 +1,1 @@
-feat: rehacer Portal de Clientes para facturas, presupuestos y albaranes en PDF con visor, notificaciones y panel admin
+feat: añadir campos obligatorios de usuario (razon social/nombre, CIF/DNI, domicilio, email) y telefono opcional en Portal de Clientes

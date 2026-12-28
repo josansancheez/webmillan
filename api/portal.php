@@ -107,7 +107,8 @@ function generateSamplePdf(string $filePath, array $info): void
         strtoupper($info['doc_type']) . ' N.o: ' . $info['doc_number'],
         'Fecha de emision: ' . $info['doc_date'] . '   |   Estado: ' . $info['status'],
         'Sede: ' . $info['sede'],
-        'Cliente: ' . $info['client_name'] . ($info['client_company'] ? ' (' . $info['client_company'] . ')' : ''),
+        'Cliente: ' . $info['client_name'] . (!empty($info['client_cif']) ? ' · CIF/DNI: ' . $info['client_cif'] : ''),
+        'Domicilio: ' . (!empty($info['client_address']) ? $info['client_address'] : 'Chiclana de la Frontera'),
         '--------------------------------------------------------------------------------',
         'Concepto: ' . $info['title'],
         'Importe Total (IVA incluido): ' . number_format((float) $info['amount'], 2, ',', '.') . ' EUR',
@@ -200,6 +201,7 @@ function initSchemaAndSeed(PDO $pdo): void
             name TEXT NOT NULL,
             company TEXT NOT NULL DEFAULT '',
             cif TEXT NOT NULL DEFAULT '',
+            address TEXT NOT NULL DEFAULT '',
             phone TEXT NOT NULL DEFAULT '',
             email TEXT NOT NULL UNIQUE,
             password_hash TEXT NOT NULL DEFAULT '',
@@ -209,6 +211,13 @@ function initSchemaAndSeed(PDO $pdo): void
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
     ");
+
+    // Migración segura para bases de datos ya inicializadas sin columna address
+    $cols = $pdo->query("PRAGMA table_info(users)")->fetchAll();
+    $colNames = array_column($cols, 'name');
+    if (!in_array('address', $colNames, true)) {
+        $pdo->exec("ALTER TABLE users ADD COLUMN address TEXT NOT NULL DEFAULT ''");
+    }
 
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS password_tokens (
@@ -279,14 +288,15 @@ function initSchemaAndSeed(PDO $pdo): void
 
     // Sembrar Admin + 1 Cliente activo + 1 Cliente pendiente de activar contraseña
     $insUser = $pdo->prepare('
-        INSERT INTO users (name, company, cif, phone, email, password_hash, role, email_notifications, password_set)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO users (name, company, cif, address, phone, email, password_hash, role, email_notifications, password_set)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ');
 
     $insUser->execute([
-        'Administración Millán Chiclana',
         'Millán Servicios Montajes e Interiorismos S.L.',
+        'Millán Chiclana',
         'B72232101',
+        'Av. Bahía de Algeciras N23, Pol. Ind. Pelagatos, 11130 Chiclana de la Frontera (Cádiz)',
         '956 53 61 04',
         'admin@millanchiclana.com',
         password_hash('Admin2026!', PASSWORD_DEFAULT),
@@ -296,9 +306,10 @@ function initSchemaAndSeed(PDO $pdo): void
     ]);
 
     $insUser->execute([
-        'Carlos Mendoza',
+        'Reformas Bahía S.L. (Carlos Mendoza)',
         'Reformas Bahía S.L.',
         'B11987654',
+        'C/ La Vega 45, 11130 Chiclana de la Frontera (Cádiz)',
         '654 321 987',
         'cliente@millanchiclana.com',
         password_hash('Millan2026!', PASSWORD_DEFAULT),
@@ -309,9 +320,10 @@ function initSchemaAndSeed(PDO $pdo): void
     $demoClientId = (int) $pdo->lastInsertId();
 
     $insUser->execute([
-        'Laura Domínguez',
+        'Construcciones La Barrosa S.L. (Laura Domínguez)',
         'Construcciones La Barrosa S.L.',
         'B11445566',
+        'Camino de la Laguna 18, 11139 Chiclana de la Frontera (Cádiz)',
         '611 223 344',
         'nuevo@millanchiclana.com',
         '',
@@ -462,7 +474,7 @@ function getAuthenticatedUser(PDO $pdo): ?array
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id, name, company, cif, phone, email, role, email_notifications, password_set, created_at
+        'SELECT id, name, company, cif, address, phone, email, role, email_notifications, password_set, created_at
          FROM users WHERE id = ?'
     );
     $stmt->execute([(int) $userId]);
@@ -743,28 +755,35 @@ try {
             $user = requireAuth($pdo);
             $body = getJsonBody();
 
-            $name = cleanText($body['name'] ?? $user['name'], 100);
-            $company = cleanText($body['company'] ?? $user['company'], 120);
-            $phone = cleanText($body['phone'] ?? $user['phone'], 30);
+            $name = cleanText($body['name'] ?? $user['name'], 140);
+            $cif = strtoupper(cleanText($body['cif'] ?? $user['cif'], 30));
+            $address = cleanText($body['address'] ?? $user['address'], 240);
+            $phone = cleanText($body['phone'] ?? '', 30);
             $emailNotif = !empty($body['email_notifications']) ? 1 : 0;
             $newPass = (string) ($body['new_password'] ?? '');
 
             if (mb_strlen($name) < 2) {
-                respond(['ok' => false, 'error' => 'El nombre debe tener al menos 2 caracteres.'], 422);
+                respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos es obligatoria.'], 422);
+            }
+            if (mb_strlen($cif) < 5) {
+                respond(['ok' => false, 'error' => 'El CIF o DNI es obligatorio.'], 422);
+            }
+            if (mb_strlen($address) < 5) {
+                respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
             }
 
             if ($newPass !== '') {
                 if (strlen($newPass) < 6) {
                     respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
                 }
-                $pdo->prepare('UPDATE users SET name = ?, company = ?, phone = ?, email_notifications = ?, password_hash = ?, password_set = 1 WHERE id = ?')
-                    ->execute([$name, $company, $phone, $emailNotif, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ?, password_hash = ?, password_set = 1 WHERE id = ?')
+                    ->execute([$name, $cif, $address, $phone, $emailNotif, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
             } else {
-                $pdo->prepare('UPDATE users SET name = ?, company = ?, phone = ?, email_notifications = ? WHERE id = ?')
-                    ->execute([$name, $company, $phone, $emailNotif, (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email_notifications = ? WHERE id = ?')
+                    ->execute([$name, $cif, $address, $phone, $emailNotif, (int) $user['id']]);
             }
 
-            respond(['ok' => true, 'user' => getAuthenticatedUser($pdo), 'message' => 'Preferencias y perfil actualizados.']);
+            respond(['ok' => true, 'user' => getAuthenticatedUser($pdo), 'message' => 'Datos de cliente y preferencias actualizados.']);
 
         case 'list_documents':
             $user = requireAuth($pdo);
@@ -1045,7 +1064,7 @@ try {
         case 'admin_list_clients':
             requireAdmin($pdo);
             $stmt = $pdo->query("
-                SELECT u.id, u.name, u.company, u.cif, u.phone, u.email, u.email_notifications, u.password_set, u.created_at,
+                SELECT u.id, u.name, u.cif, u.address, u.phone, u.email, u.email_notifications, u.password_set, u.created_at,
                        COUNT(d.id) AS doc_count
                 FROM users u
                 LEFT JOIN documents d ON d.user_id = u.id
@@ -1054,6 +1073,45 @@ try {
                 ORDER BY u.name ASC
             ");
             respond(['ok' => true, 'clients' => $stmt->fetchAll()]);
+
+        case 'admin_update_client':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            requireAdmin($pdo);
+            $body = getJsonBody();
+            $cid = (int) ($body['id'] ?? 0);
+            $name = cleanText($body['name'] ?? '', 140);
+            $cif = strtoupper(cleanText($body['cif'] ?? '', 30));
+            $address = cleanText($body['address'] ?? '', 240);
+            $phone = cleanText($body['phone'] ?? '', 30);
+            $email = strtolower(cleanText($body['email'] ?? '', 160));
+
+            if ($cid <= 0) {
+                respond(['ok' => false, 'error' => 'Cliente no válido.'], 422);
+            }
+            if (mb_strlen($name) < 2) {
+                respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos es obligatoria.'], 422);
+            }
+            if (mb_strlen($cif) < 5) {
+                respond(['ok' => false, 'error' => 'El CIF o DNI es obligatorio.'], 422);
+            }
+            if (mb_strlen($address) < 5) {
+                respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
+            }
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                respond(['ok' => false, 'error' => 'El correo electrónico es obligatorio y debe ser válido.'], 422);
+            }
+
+            $dup = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ?');
+            $dup->execute([$email, $cid]);
+            if ($dup->fetch()) {
+                respond(['ok' => false, 'error' => 'Ya existe otro usuario registrado con ese correo electrónico.'], 409);
+            }
+
+            $pdo->prepare("UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email = ? WHERE id = ? AND role = 'cliente'")
+                ->execute([$name, $cif, $address, $phone, $email, $cid]);
+            respond(['ok' => true, 'message' => 'Datos del cliente actualizados correctamente.']);
 
         case 'admin_list_inquiries':
             requireAdmin($pdo);
@@ -1079,14 +1137,23 @@ try {
             $clientRow = null;
 
             if ($clientMode === 'new') {
-                $cEmail = strtolower(cleanText($_POST['new_client_email'] ?? '', 160));
-                $cName = cleanText($_POST['new_client_name'] ?? '', 100);
-                $cCompany = cleanText($_POST['new_client_company'] ?? '', 120);
-                $cCif = cleanText($_POST['new_client_cif'] ?? '', 30);
+                $cName = cleanText($_POST['new_client_name'] ?? '', 140);
+                $cCif = strtoupper(cleanText($_POST['new_client_cif'] ?? '', 30));
+                $cAddress = cleanText($_POST['new_client_address'] ?? '', 240);
                 $cPhone = cleanText($_POST['new_client_phone'] ?? '', 30);
+                $cEmail = strtolower(cleanText($_POST['new_client_email'] ?? '', 160));
 
-                if (!filter_var($cEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($cName) < 2) {
-                    respond(['ok' => false, 'error' => 'Para dar de alta un nuevo cliente introduce un nombre y correo electrónico válidos.'], 422);
+                if (mb_strlen($cName) < 2) {
+                    respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos del cliente es obligatoria.'], 422);
+                }
+                if (mb_strlen($cCif) < 5) {
+                    respond(['ok' => false, 'error' => 'El CIF o DNI del cliente es obligatorio.'], 422);
+                }
+                if (mb_strlen($cAddress) < 5) {
+                    respond(['ok' => false, 'error' => 'El domicilio del cliente es obligatorio.'], 422);
+                }
+                if (!filter_var($cEmail, FILTER_VALIDATE_EMAIL)) {
+                    respond(['ok' => false, 'error' => 'El correo electrónico del cliente es obligatorio y debe ser válido.'], 422);
                 }
 
                 $existing = $pdo->prepare('SELECT * FROM users WHERE email = ?');
@@ -1098,9 +1165,9 @@ try {
                     $clientRow = $found;
                 } else {
                     $pdo->prepare('
-                        INSERT INTO users (name, company, cif, phone, email, password_hash, role, email_notifications, password_set)
-                        VALUES (?, ?, ?, ?, ?, "", "cliente", 1, 0)
-                    ')->execute([$cName, $cCompany, $cCif, $cPhone, $cEmail]);
+                        INSERT INTO users (name, company, cif, address, phone, email, password_hash, role, email_notifications, password_set)
+                        VALUES (?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
+                    ')->execute([$cName, $cName, $cCif, $cAddress, $cPhone, $cEmail]);
                     $clientId = (int) $pdo->lastInsertId();
                     $clientCreatedNow = true;
                     $cStmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
@@ -1158,7 +1225,8 @@ try {
                 'status'         => $status,
                 'sede'           => $sede,
                 'client_name'    => $clientRow['name'],
-                'client_company' => $clientRow['company'],
+                'client_cif'     => $clientRow['cif'] ?? '',
+                'client_address' => $clientRow['address'] ?? '',
                 'title'          => $title,
                 'amount'         => $amount,
                 'notes'          => $notes,
