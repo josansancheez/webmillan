@@ -208,6 +208,13 @@
     if ([...sel.options].some((o) => o.value === current)) {
       sel.value = current;
     }
+
+    const zipYear = document.getElementById('zip-year');
+    if (zipYear) {
+      const yrList = (years && years.length) ? years : [String(new Date().getFullYear())];
+      zipYear.innerHTML = yrList.map((y) => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('') +
+        '<option value="all">Todos los años</option>';
+    }
   }
 
   function renderGroupedDocuments() {
@@ -289,6 +296,9 @@
                       ${canAccept ? `
                         <button type="button" data-doc-action="accept" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
                           ✓ Aceptar
+                        </button>
+                        <button type="button" data-doc-action="reject" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">
+                          Rechazar / Modificar
                         </button>
                       ` : ''}
                       ${!isAdmin ? `
@@ -372,8 +382,11 @@
     document.getElementById('pdf-viewer-iframe').src = `${API_URL}?action=download&id=${doc.id}&inline=1`;
 
     const acceptBtn = document.getElementById('pdf-modal-accept-btn');
+    const rejectBtn = document.getElementById('pdf-modal-reject-btn');
     const inqBtn = document.getElementById('pdf-modal-inquiry-btn');
-    acceptBtn.classList.toggle('hidden', isAdmin || doc.doc_type !== 'Presupuesto' || doc.status === 'Aceptado');
+    const showQuoteActions = !isAdmin && doc.doc_type === 'Presupuesto' && doc.status !== 'Aceptado';
+    acceptBtn.classList.toggle('hidden', !showQuoteActions);
+    rejectBtn.classList.toggle('hidden', !showQuoteActions);
     inqBtn.classList.toggle('hidden', isAdmin);
 
     openModal('pdf-viewer-modal');
@@ -396,6 +409,91 @@
     showToast(res.message);
     closeModal('pdf-viewer-modal');
     await loadDocuments();
+  }
+
+  function openRejectQuoteModal(docId) {
+    const doc = state.documents.find((d) => Number(d.id) === Number(docId));
+    if (!doc) return;
+    document.getElementById('rej-doc-id').value = String(doc.id);
+    document.getElementById('reject-quote-doc-label').textContent = `${doc.doc_number} — ${doc.title}`;
+    document.getElementById('rej-reason').value = '';
+    document.getElementById('reject-quote-error').classList.add('hidden');
+    const defaultRadio = document.querySelector('input[name="reject_mode"][value="modificar"]');
+    if (defaultRadio) defaultRadio.checked = true;
+    openModal('reject-quote-modal');
+  }
+
+  // Autocompletado inteligente desde el nombre de un archivo PDF arrastrado o elegido
+  function applySmartPdfMetadata(file) {
+    if (!file) return;
+    const rawName = file.name.replace(/\.pdf$/i, '');
+    const lower = rawName.toLowerCase();
+    const detected = [];
+
+    // 1. Detectar tipo de documento
+    let detectedType = null;
+    if (/(^|[^a-z])(pre|pres|presupuesto|ppto)([^a-z]|$)/i.test(lower)) {
+      detectedType = 'Presupuesto';
+    } else if (/(^|[^a-z])(alb|albaran|albarán)([^a-z]|$)/i.test(lower)) {
+      detectedType = 'Albarán';
+    } else if (/(^|[^a-z])(fac|fra|factura)([^a-z]|$)/i.test(lower)) {
+      detectedType = 'Factura';
+    }
+    if (detectedType) {
+      document.getElementById('adoc-type').value = detectedType;
+      detected.push(detectedType);
+    }
+
+    // 2. Detectar número de documento (ej. FAC-2026-0155 o PRE_2026_0099)
+    let working = rawName;
+    const numMatch = working.match(/\b((?:FAC|FRA|PRE|PPTO|ALB)[-_]?\d{2,4}[-_]\d{2,6})\b/i);
+    if (numMatch) {
+      const normalized = numMatch[1].toUpperCase().replace(/_/g, '-');
+      document.getElementById('adoc-number').value = normalized;
+      working = working.replace(numMatch[0], ' ');
+      detected.push(`Nº ${normalized}`);
+    }
+
+    // 3. Detectar fecha (YYYY-MM-DD o DD-MM-YYYY)
+    const isoMatch = working.match(/\b(20\d{2})[-_.](\d{2})[-_.](\d{2})\b/);
+    const esMatch = !isoMatch ? working.match(/\b(\d{2})[-_.](\d{2})[-_.](20\d{2})\b/) : null;
+    if (isoMatch) {
+      const d = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+      document.getElementById('adoc-date').value = d;
+      working = working.replace(isoMatch[0], ' ');
+      detected.push(`Fecha ${d}`);
+    } else if (esMatch) {
+      const d = `${esMatch[3]}-${esMatch[2]}-${esMatch[1]}`;
+      document.getElementById('adoc-date').value = d;
+      working = working.replace(esMatch[0], ' ');
+      detected.push(`Fecha ${d}`);
+    }
+
+    // 4. Extraer concepto / título limpio si el campo título está vacío
+    const cleanTitle = working
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const titleInput = document.getElementById('adoc-title');
+    if (!titleInput.value.trim() && cleanTitle.length >= 3) {
+      titleInput.value = cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1);
+      detected.push('Concepto');
+    }
+
+    const kb = Math.max(1, Math.round(file.size / 1024));
+    document.getElementById('adoc-file-name').textContent = `${file.name} (${kb} KB)`;
+    document.getElementById('adoc-file-meta').textContent = detected.length
+      ? `Autocompletado desde el archivo: ${detected.join(' · ')}`
+      : 'PDF listo para subir';
+    document.getElementById('adoc-dropzone-empty').classList.add('hidden');
+    document.getElementById('adoc-dropzone-selected').classList.remove('hidden');
+  }
+
+  function resetDropzoneUi() {
+    const input = document.getElementById('adoc-pdf');
+    if (input) input.value = '';
+    document.getElementById('adoc-dropzone-empty')?.classList.remove('hidden');
+    document.getElementById('adoc-dropzone-selected')?.classList.add('hidden');
   }
 
   function openInquiryModal(docId) {
@@ -493,6 +591,7 @@
     state.editingDocId = docId;
     const form = document.getElementById('admin-doc-form');
     form.reset();
+    resetDropzoneUi();
     document.getElementById('admin-doc-error').classList.add('hidden');
 
     if (docId) {
@@ -753,6 +852,7 @@
       const id = btn.getAttribute('data-id');
       if (action === 'view') openPdfViewer(id);
       if (action === 'accept') acceptQuote(id);
+      if (action === 'reject') openRejectQuoteModal(id);
       if (action === 'inquiry') openInquiryModal(id);
       if (action === 'edit') openAdminDocModal(id);
       if (action === 'delete') {
@@ -769,6 +869,13 @@
     document.getElementById('pdf-modal-accept-btn').addEventListener('click', () => {
       if (state.viewingDoc) acceptQuote(state.viewingDoc.id);
     });
+    document.getElementById('pdf-modal-reject-btn').addEventListener('click', () => {
+      if (state.viewingDoc) {
+        const id = state.viewingDoc.id;
+        closeModal('pdf-viewer-modal');
+        openRejectQuoteModal(id);
+      }
+    });
     document.getElementById('pdf-modal-inquiry-btn').addEventListener('click', () => {
       if (state.viewingDoc) {
         const id = state.viewingDoc.id;
@@ -776,6 +883,101 @@
         openInquiryModal(id);
       }
     });
+
+    // Descarga masiva en ZIP para gestoría
+    document.getElementById('btn-open-zip-modal').addEventListener('click', () => {
+      document.getElementById('zip-error').classList.add('hidden');
+      openModal('zip-modal');
+    });
+    document.getElementById('zip-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('zip-error');
+      err.classList.add('hidden');
+      const query = {
+        year: document.getElementById('zip-year').value,
+        quarter: document.getElementById('zip-quarter').value,
+        doc_type: document.getElementById('zip-type').value,
+      };
+      if (state.user?.role === 'admin') {
+        const cid = document.getElementById('filter-client').value;
+        if (cid && cid !== '0') query.client_id = cid;
+      }
+      const check = await api('download_zip', { query: { ...query, check: '1' } });
+      if (!check.ok || !check.count) {
+        err.textContent = 'No hay documentos en ese año/trimestre con el tipo seleccionado.';
+        err.classList.remove('hidden');
+        return;
+      }
+      const params = new URLSearchParams({ action: 'download_zip', ...query });
+      window.location.href = `${API_URL}?${params.toString()}`;
+      closeModal('zip-modal');
+      showToast(`Descargando ZIP con ${check.count} ${check.count === 1 ? 'documento' : 'documentos'} y resumen CSV...`);
+    });
+
+    // Rechazar presupuesto o pedir modificación
+    document.getElementById('reject-quote-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('reject-quote-error');
+      err.classList.add('hidden');
+      const mode = document.querySelector('input[name="reject_mode"]:checked')?.value || 'modificar';
+      const res = await api('reject_quote', {
+        method: 'POST',
+        body: {
+          document_id: Number(document.getElementById('rej-doc-id').value),
+          mode,
+          reason: document.getElementById('rej-reason').value.trim(),
+        },
+      });
+      if (!res.ok) {
+        err.textContent = res.error || 'Indica el motivo.';
+        err.classList.remove('hidden');
+        return;
+      }
+      closeModal('reject-quote-modal');
+      showToast(res.message);
+      await loadDocuments();
+    });
+
+    // Drag & Drop PDF + autocompletado inteligente en Admin
+    const dropzone = document.getElementById('adoc-dropzone');
+    const pdfInput = document.getElementById('adoc-pdf');
+    if (dropzone && pdfInput) {
+      pdfInput.addEventListener('change', () => {
+        if (pdfInput.files && pdfInput.files[0]) {
+          applySmartPdfMetadata(pdfInput.files[0]);
+        }
+      });
+      ['dragenter', 'dragover'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-[#111111]', 'bg-[#EDEDEF]');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-[#111111]', 'bg-[#EDEDEF]');
+        });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer?.files;
+        if (!files || !files.length) return;
+        const file = files[0];
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+          showToast('Solo se admiten archivos PDF.', 'error');
+          return;
+        }
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        pdfInput.files = dt.files;
+        applySmartPdfMetadata(file);
+      });
+      document.getElementById('adoc-clear-file').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        resetDropzoneUi();
+      });
+    }
 
     // Enviar consulta de cliente
     document.getElementById('inquiry-form').addEventListener('submit', async (e) => {
@@ -940,7 +1142,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
+        ['pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'zip-modal', 'reject-quote-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
       }
     });
   }

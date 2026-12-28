@@ -1,1 +1,1 @@
-feat: añadir configuracion de cierre de sesion automatico en Portal de Clientes
+feat: añadir descarga ZIP por trimestre/año para gestoria, rechazo/modificacion de presupuestos y drag&drop PDF inteligente

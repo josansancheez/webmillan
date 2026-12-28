@@ -11,10 +11,10 @@
   <meta name="author" content="Millán Servicios Montajes e Interiorismos S.L." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228013654" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228013654" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228013654" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228013654" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228155557" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228155557" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228155557" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228155557" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,7 +47,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228013654" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228155557" />
 </head>
 <body class="bg-[#F9FAFB] text-[#18181B] font-sans antialiased selection:bg-[#111111] selection:text-white min-h-screen flex flex-col">
 
@@ -391,7 +391,13 @@
               <button type="button" data-doc-type="Presupuesto" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Presupuestos</button>
               <button type="button" data-doc-type="Albarán" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Albaranes</button>
             </div>
-            <span id="docs-count-label" class="text-xs font-bold text-[#52525B]">0 documentos</span>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="docs-count-label" class="text-xs font-bold text-[#52525B]">0 documentos</span>
+              <button id="btn-open-zip-modal" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-[#EDEDEF] hover:bg-[#E4E4E7] border border-[#D4D4D8] transition-colors cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Descargar ZIP (Gestoría)</span>
+              </button>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center pt-3 border-t border-[#F3F4F6]">
@@ -523,6 +529,9 @@
           <button id="pdf-modal-accept-btn" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">
             ✓ Aceptar Presupuesto
           </button>
+          <button id="pdf-modal-reject-btn" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-red-600/90 hover:bg-red-600 text-white cursor-pointer">
+            Rechazar / Modificar
+          </button>
           <button id="pdf-modal-inquiry-btn" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-gray-800 hover:bg-gray-700 text-gray-100 cursor-pointer">
             Consultar
           </button>
@@ -651,8 +660,26 @@
         </div>
 
         <div>
-          <label for="adoc-pdf" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Archivo PDF (máx. 15 MB)</label>
-          <input id="adoc-pdf" name="pdf_file" type="file" accept="application/pdf,.pdf" class="w-full px-3 py-2 rounded-xl border border-dashed border-[#A1A1AA] bg-[#F9FAFB] text-xs sm:text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#111111] file:text-white file:font-bold file:cursor-pointer" />
+          <label class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Archivo PDF (máx. 15 MB) — Arrastra y suelta</label>
+          <div id="adoc-dropzone" class="relative rounded-2xl border-2 border-dashed border-[#A1A1AA] hover:border-[#111111] bg-[#F9FAFB] p-5 text-center transition-colors cursor-pointer">
+            <input id="adoc-pdf" name="pdf_file" type="file" accept="application/pdf,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <div id="adoc-dropzone-empty" class="pointer-events-none space-y-1">
+              <svg class="w-8 h-8 mx-auto text-[#52525B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+              <p class="text-xs sm:text-sm font-extrabold text-[#18181B]">Arrastra tu archivo PDF aquí o haz clic para seleccionarlo</p>
+              <p class="text-[11px] text-[#71717A]">Autocompletado inteligente: si el archivo se llama p. ej. <code class="bg-white px-1 rounded border">FAC-2026-0155_2026-12-28_Reforma_Bano.pdf</code> rellenamos tipo, nº, fecha y título automáticamente.</p>
+            </div>
+            <div id="adoc-dropzone-selected" class="hidden flex items-center justify-between gap-3 bg-white rounded-xl p-3 border border-[#E5E7EB] text-left relative z-10">
+              <div class="min-w-0">
+                <p id="adoc-file-name" class="text-xs sm:text-sm font-extrabold text-[#111111] truncate"></p>
+                <p id="adoc-file-meta" class="text-[11px] text-emerald-700 font-semibold mt-0.5"></p>
+              </div>
+              <button type="button" id="adoc-clear-file" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 shrink-0 cursor-pointer">
+                Quitar
+              </button>
+            </div>
+          </div>
           <p class="text-[11px] text-[#71717A] mt-1">Al subirlo se generará una notificación en el portal del cliente (y email si lo tiene activado). Si no adjuntas archivo al crear, se generará un PDF resumen automático.</p>
         </div>
 
@@ -664,6 +691,95 @@
         <div class="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2.5">
           <button type="button" data-close-modal="admin-doc-modal" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>
           <button id="adoc-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green cursor-pointer">Guardar Documento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL: DESCARGA MASIVA EN ZIP POR TRIMESTRE O AÑO (GESTORÍA)
+       ======================================================================== -->
+  <div id="zip-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="zip-modal-title">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <div>
+          <h3 id="zip-modal-title" class="text-base font-extrabold">Descargar ZIP para Gestoría</h3>
+          <p class="text-xs text-gray-300">Incluye todos los PDFs y un resumen CSV para Excel</p>
+        </div>
+        <button type="button" data-close-modal="zip-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="zip-form" class="p-6 space-y-4">
+        <div id="zip-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+        <div>
+          <label for="zip-year" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Año fiscal</label>
+          <select id="zip-year" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-bold"></select>
+        </div>
+        <div>
+          <label for="zip-quarter" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Periodo / Trimestre</label>
+          <select id="zip-quarter" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-bold">
+            <option value="all">Año completo (Enero - Diciembre)</option>
+            <option value="1">1º Trimestre — T1 (Enero - Marzo)</option>
+            <option value="2">2º Trimestre — T2 (Abril - Junio)</option>
+            <option value="3">3º Trimestre — T3 (Julio - Septiembre)</option>
+            <option value="4">4º Trimestre — T4 (Octubre - Diciembre)</option>
+          </select>
+        </div>
+        <div>
+          <label for="zip-type" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Documentos a incluir</label>
+          <select id="zip-type" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-semibold">
+            <option value="Factura">Solo Facturas (recomendado gestoría)</option>
+            <option value="all">Todos (Facturas, Presupuestos y Albaranes)</option>
+            <option value="Presupuesto">Solo Presupuestos</option>
+            <option value="Albarán">Solo Albaranes</option>
+          </select>
+        </div>
+        <div class="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2.5">
+          <button type="button" data-close-modal="zip-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Descargar ZIP</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL CLIENTE: RECHAZAR PRESUPUESTO O PEDIR MODIFICACIÓN
+       ======================================================================== -->
+  <div id="reject-quote-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="reject-quote-title">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <div>
+          <h3 id="reject-quote-title" class="text-base font-extrabold">Rechazar o pedir modificación</h3>
+          <p id="reject-quote-doc-label" class="text-xs text-gray-300"></p>
+        </div>
+        <button type="button" data-close-modal="reject-quote-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="reject-quote-form" class="p-6 space-y-4" novalidate>
+        <input type="hidden" id="rej-doc-id" value="" />
+        <div id="reject-quote-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] cursor-pointer">
+            <input type="radio" name="reject_mode" value="modificar" checked class="accent-[#111111]" />
+            <span class="text-xs font-extrabold text-[#18181B]">Pedir modificación</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] cursor-pointer">
+            <input type="radio" name="reject_mode" value="rechazar" class="accent-red-600" />
+            <span class="text-xs font-extrabold text-red-700">Rechazar presupuesto</span>
+          </label>
+        </div>
+
+        <div>
+          <label for="rej-reason" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1.5">Indica el motivo o los cambios deseados *</label>
+          <textarea id="rej-reason" rows="4" required placeholder="Ej. Preferimos cambiar el formato a 60x60 o ajustar los metros de revestimiento..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2.5">
+          <button type="button" data-close-modal="reject-quote-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Enviar respuesta</button>
         </div>
       </form>
     </div>

@@ -999,6 +999,134 @@ try {
             readfile($filePath);
             exit;
 
+        case 'download_zip':
+            $user = requireAuth($pdo);
+            $isAdmin = ($user['role'] === 'admin');
+
+            $where = [];
+            $params = [];
+
+            if (!$isAdmin) {
+                $where[] = 'd.user_id = ?';
+                $params[] = (int) $user['id'];
+            } else {
+                $clientId = (int) ($_GET['client_id'] ?? 0);
+                if ($clientId > 0) {
+                    $where[] = 'd.user_id = ?';
+                    $params[] = $clientId;
+                }
+            }
+
+            $year = cleanText($_GET['year'] ?? 'all', 10);
+            if ($year !== '' && $year !== 'all' && preg_match('/^\d{4}$/', $year)) {
+                $where[] = "strftime('%Y', d.doc_date) = ?";
+                $params[] = $year;
+            } else {
+                $year = 'todos';
+            }
+
+            $quarter = cleanText($_GET['quarter'] ?? 'all', 10);
+            $quarterMonths = [
+                '1' => ['01', '02', '03'],
+                '2' => ['04', '05', '06'],
+                '3' => ['07', '08', '09'],
+                '4' => ['10', '11', '12'],
+            ];
+            if (isset($quarterMonths[$quarter])) {
+                $ms = $quarterMonths[$quarter];
+                $where[] = "strftime('%m', d.doc_date) IN (?, ?, ?)";
+                array_push($params, $ms[0], $ms[1], $ms[2]);
+                $periodSlug = "T{$quarter}";
+            } else {
+                $periodSlug = 'completo';
+            }
+
+            $docType = cleanText($_GET['doc_type'] ?? 'Factura', 40);
+            if ($docType !== '' && $docType !== 'all' && in_array($docType, DOC_TYPES, true)) {
+                $where[] = 'd.doc_type = ?';
+                $params[] = $docType;
+            }
+
+            $sql = 'SELECT d.*, u.name AS client_name, u.cif AS client_cif
+                    FROM documents d
+                    JOIN users u ON u.id = d.user_id';
+            if ($where) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' ORDER BY d.doc_date ASC, d.id ASC';
+
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $docs = $stmt->fetchAll();
+
+            if (!empty($_GET['check'])) {
+                respond(['ok' => true, 'count' => count($docs)]);
+            }
+
+            if (count($docs) === 0) {
+                respond(['ok' => false, 'error' => 'No hay documentos en el periodo seleccionado para generar el ZIP.'], 404);
+            }
+
+            if (!class_exists('ZipArchive')) {
+                respond(['ok' => false, 'error' => 'La extensión ZIP no está disponible en este servidor PHP.'], 500);
+            }
+
+            $tmpZip = tempnam(sys_get_temp_dir(), 'millan_zip_');
+            $zip = new ZipArchive();
+            if ($zip->open($tmpZip, ZipArchive::OVERWRITE) !== true) {
+                @unlink($tmpZip);
+                respond(['ok' => false, 'error' => 'No se pudo crear el archivo ZIP.'], 500);
+            }
+
+            // Construir resumen CSV para gestoría (UTF-8 con BOM compatible con Excel)
+            $csvLines = ["\xEF\xBB\xBFNº Documento;Tipo;Fecha;Concepto;Sede;Estado;Importe (€);Cliente;CIF/DNI"];
+            $pdfDir = pdfStorageDir();
+            $usedNames = [];
+
+            foreach ($docs as $d) {
+                $folder = match ($d['doc_type']) {
+                    'Factura'     => 'Facturas',
+                    'Presupuesto' => 'Presupuestos',
+                    default       => 'Albaranes',
+                };
+                $basePdf = preg_replace('/[^A-Za-z0-9._-]/', '_', $d['original_name'] ?: ($d['doc_number'] . '.pdf'));
+                $entryPath = $folder . '/' . $basePdf;
+                if (isset($usedNames[$entryPath])) {
+                    $entryPath = $folder . '/' . $d['id'] . '_' . $basePdf;
+                }
+                $usedNames[$entryPath] = true;
+
+                $fullPath = $pdfDir . '/' . basename($d['file_name']);
+                if (is_file($fullPath)) {
+                    $zip->addFile($fullPath, $entryPath);
+                }
+
+                $csvRow = [
+                    $d['doc_number'],
+                    $d['doc_type'],
+                    $d['doc_date'],
+                    str_replace([';', "\r", "\n"], [',', ' ', ' '], $d['title']),
+                    $d['sede'],
+                    $d['status'],
+                    number_format((float) $d['amount'], 2, ',', ''),
+                    str_replace([';', "\r", "\n"], [',', ' ', ' '], $d['client_name']),
+                    $d['client_cif'] ?? '',
+                ];
+                $csvLines[] = implode(';', $csvRow);
+            }
+
+            $zip->addFromString('resumen_gestoria.csv', implode("\r\n", $csvLines) . "\r\n");
+            $zip->close();
+
+            $zipFileName = "MillanChiclana_{$year}_{$periodSlug}.zip";
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="' . $zipFileName . '"');
+            header('Content-Length: ' . filesize($tmpZip));
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            readfile($tmpZip);
+            @unlink($tmpZip);
+            exit;
+
         case 'notifications':
             $user = requireAuth($pdo);
             $stmt = $pdo->prepare(
@@ -1075,6 +1203,63 @@ try {
             );
 
             respond(['ok' => true, 'message' => 'Presupuesto ' . $doc['doc_number'] . ' aceptado correctamente. El equipo de Millán ha sido notificado.']);
+
+        case 'reject_quote':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $user = requireAuth($pdo);
+            $body = getJsonBody();
+            $docId = (int) ($body['document_id'] ?? 0);
+            $mode = cleanText($body['mode'] ?? 'rechazar', 20);
+            $reason = cleanText($body['reason'] ?? '', 1200);
+
+            if (mb_strlen($reason) < 5) {
+                respond(['ok' => false, 'error' => 'Indica el motivo o los cambios solicitados (mínimo 5 caracteres).'], 422);
+            }
+
+            $stmt = $pdo->prepare('SELECT * FROM documents WHERE id = ?');
+            $stmt->execute([$docId]);
+            $doc = $stmt->fetch();
+            if (!$doc || ($user['role'] !== 'admin' && (int) $doc['user_id'] !== (int) $user['id'])) {
+                respond(['ok' => false, 'error' => 'Presupuesto no encontrado.'], 404);
+            }
+            if ($doc['doc_type'] !== 'Presupuesto') {
+                respond(['ok' => false, 'error' => 'Esta acción solo está disponible para presupuestos.'], 422);
+            }
+
+            $isModify = ($mode === 'modificar');
+            $newStatus = $isModify ? 'En revisión' : 'Rechazado';
+            $prefix = $isModify ? '[Solicitud de modificación] ' : '[Presupuesto rechazado] ';
+
+            $pdo->prepare("UPDATE documents SET status = ?, is_seen_by_client = 1, updated_at = datetime('now') WHERE id = ?")
+                ->execute([$newStatus, $docId]);
+
+            $pdo->prepare('INSERT INTO document_inquiries (document_id, user_id, message) VALUES (?, ?, ?)')
+                ->execute([$docId, (int) $user['id'], $prefix . $reason]);
+
+            $admins = $pdo->query("SELECT id FROM users WHERE role = 'admin'")->fetchAll();
+            $insNotif = $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, ?, ?, ?, 0)');
+            $notifTitle = ($isModify ? 'Modificación solicitada: ' : 'Presupuesto rechazado: ') . $doc['doc_number'];
+            foreach ($admins as $adm) {
+                $insNotif->execute([
+                    (int) $adm['id'],
+                    $docId,
+                    $notifTitle,
+                    $user['name'] . ': ' . cleanText($reason, 160),
+                ]);
+            }
+
+            sendPortalEmail(
+                PORTAL_ADMIN_EMAIL,
+                $notifTitle . ' — Portal de Clientes',
+                "Cliente: {$user['name']} ({$user['email']})\nPresupuesto: {$doc['doc_number']} — {$doc['title']}\nNuevo estado: {$newStatus}\n\nMotivo / Cambios:\n{$reason}"
+            );
+
+            $okMsg = $isModify
+                ? "Solicitud de modificación enviada para {$doc['doc_number']}. El presupuesto pasa a estado 'En revisión'."
+                : "Presupuesto {$doc['doc_number']} marcado como rechazado. Hemos registrado tu motivo.";
+            respond(['ok' => true, 'message' => $okMsg]);
 
         case 'send_inquiry':
             if ($method !== 'POST') {
