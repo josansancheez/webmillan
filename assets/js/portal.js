@@ -594,8 +594,9 @@
     openModal('reject-quote-modal');
   }
 
-  // Extrae texto de la primera página de un PDF usando PDF.js para leer facturas reales de Millán
-  async function extractPdfFirstPageText(file) {
+  // Extrae texto de la primera página de un PDF usando PDF.js; si el PDF es una imagen escaneada (sin capa de texto),
+  // renderiza la página a canvas y ejecuta OCR automático con Tesseract.js en español.
+  async function extractPdfFirstPageText(file, onProgress = null) {
     if (!window.pdfjsLib) return '';
     try {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -604,8 +605,9 @@
       const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
       const page = await pdf.getPage(1);
       const content = await page.getTextContent();
+
       // Reconstruir líneas aproximadas respetando saltos verticales (transform[5])
-      let lines = [];
+      const lines = [];
       let currentY = null;
       let currentLine = [];
       for (const item of content.items) {
@@ -620,145 +622,253 @@
       if (currentLine.length) {
         lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
       }
-      return lines.filter(Boolean).join('\n');
+      const directText = lines.filter(Boolean).join('\n');
+
+      // Si el PDF ya contiene texto seleccionable suficiente, devolverlo al instante
+      if (directText.replace(/\s+/g, '').length >= 40) {
+        return directText;
+      }
+
+      // PDF de imagen (sin capa de texto, como facturas exportadas desde ERP): ejecutar OCR
+      if (!window.Tesseract) return directText;
+      if (onProgress) onProgress('PDF de imagen detectado · Leyendo datos con OCR...');
+
+      const viewport = page.getViewport({ scale: 2.2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const ocrResult = await window.Tesseract.recognize(canvas, 'spa', {
+        logger: (m) => {
+          if (onProgress && m.status === 'recognizing text' && typeof m.progress === 'number') {
+            onProgress(`Leyendo factura con OCR (${Math.round(m.progress * 100)}%)...`);
+          }
+        },
+      });
+      return (ocrResult?.data?.text || '').trim();
     } catch (_) {
       return '';
     }
   }
 
-  // Autocompletado inteligente: lee el contenido real del PDF de Millán (MC/2026-12.61, NIF, Total, etc.) y el nombre de archivo
+  // Parser específico y tolerante a OCR para las facturas, presupuestos y albaranes de Millán Chiclana
+  function parseMillanInvoiceText(pdfText) {
+    const out = {
+      docType: null,
+      docNumber: '',
+      docDate: '',
+      amount: 0,
+      status: '',
+      title: '',
+      notes: '',
+      nif: '',
+      clientCode: '',
+      clientName: '',
+      address: '',
+      clientType: 'Profesional',
+    };
+    if (!pdfText) return out;
+
+    const MILLAN_CIF = 'B72232101';
+    const cleanLines = pdfText
+      .split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+
+    // 1. Tipo y Número de documento (ej. FACTURA: MC/2026-12.61)
+    const docMatch = pdfText.match(/\b(FACTURA|PRESUPUESTO|ALBAR[AÁ]N)\s*[:;]\s*([A-Z0-9\/._-]{4,30})/i);
+    if (docMatch) {
+      const rawT = docMatch[1].toUpperCase();
+      out.docType = rawT.startsWith('PRE') ? 'Presupuesto' : (rawT.startsWith('ALB') ? 'Albarán' : 'Factura');
+      out.docNumber = docMatch[2].trim();
+    }
+
+    // 2. Fecha (ej. FECHA: 28/12/2026)
+    const dateMatch = pdfText.match(/\bFECHA\s*[:;]\s*(\d{2})[\/.-](\d{2})[\/.-](\d{4})/i)
+      || pdfText.match(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/);
+    if (dateMatch) {
+      out.docDate = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
+    }
+
+    // 3. Importe total (buscar importes europeos con € o tras "Total Factura")
+    const euroMatches = [...pdfText.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})\s*€/g)];
+    let bestAmount = 0;
+    if (euroMatches.length) {
+      const last = euroMatches[euroMatches.length - 1][1];
+      bestAmount = parseFloat(last.replace(/\./g, '').replace(',', '.')) || 0;
+    } else {
+      // Respaldo OCR si el símbolo € se cortó en el borde derecho: buscar última cifra grande tras Base Imp / IVA
+      const allNums = [...pdfText.matchAll(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/g)]
+        .map((m) => parseFloat(m[1].replace(/\./g, '').replace(',', '.')))
+        .filter((n) => !Number.isNaN(n) && n > 0);
+      if (allNums.length) {
+        bestAmount = Math.max(...allNums);
+      }
+    }
+    if (bestAmount > 0) out.amount = bestAmount;
+
+    // 4. Salida y Forma de Pago
+    const notesParts = [];
+    const salidaMatch = pdfText.match(/\bSALIDA\s*[:;]\s*([A-Z0-9\/._-]+)/i);
+    if (salidaMatch) notesParts.push(`Salida: ${salidaMatch[1]}`);
+    const pagoMatch = pdfText.match(/Forma\s+de\s+Pago\s*[:;]\s*([^\n]+)/i);
+    if (pagoMatch) {
+      const pagoTxt = pagoMatch[1].trim();
+      notesParts.push(`Forma de pago: ${pagoTxt}`);
+      if (/CONTADO|PAGAD|TARJETA/i.test(pagoTxt)) {
+        out.status = 'Pagada';
+      }
+    }
+    out.notes = notesParts.join(' · ');
+
+    // 5. NIF/CIF del cliente (ignorando el CIF propio de Millán B72232101)
+    const nifTagged = [...pdfText.matchAll(/\b(?:N[I1]F|C[I1]F|DN[I1])\s*[:;]\s*([A-Z0-9.-]{7,13})\b/gi)]
+      .map((m) => m[1].toUpperCase().replace(/[\s.-]+/g, ''))
+      .filter((id) => id !== MILLAN_CIF && /^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])$/.test(id));
+    if (nifTagged.length) {
+      out.nif = nifTagged[0];
+    } else {
+      const anyIds = [...pdfText.matchAll(/\b([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/g)]
+        .map((m) => m[1].toUpperCase())
+        .filter((id) => id !== MILLAN_CIF);
+      if (anyIds.length) out.nif = anyIds[0];
+    }
+    if (out.nif && /^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z])$/.test(out.nif)) {
+      out.clientType = 'Particular';
+    }
+
+    // 6. Nombre/Razón social + Código de cliente entre paréntesis (ej. MONTERO RODRIGUEZ, RAFAEL (3447))
+    const clientLineMatch = pdfText.match(/([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ,.&'-]{3,75})\s*\(\s*(\d{2,8})\s*\)/);
+    if (clientLineMatch) {
+      // Quitar posibles prefijos de la caja izquierda si OCR juntó columnas en una línea
+      let rawName = clientLineMatch[1].trim();
+      rawName = rawName.replace(/^.*?(?:FACTURA|FECHA|P[aá]gina)\s*[:;]?\s*[A-Z0-9\/._-]*\s*/i, '').trim();
+      out.clientName = rawName;
+      out.clientCode = clientLineMatch[2].trim();
+    }
+
+    // 7. Domicilio (líneas entre el nombre del cliente y NIF:)
+    const nifIdx = cleanLines.findIndex((l) => /\b(?:N[I1]F|C[I1]F|DN[I1])\s*[:;]/i.test(l) || (out.nif && l.includes(out.nif)));
+    const nameIdx = out.clientName
+      ? cleanLines.findIndex((l) => l.toUpperCase().includes(out.clientName.slice(0, 12).toUpperCase()))
+      : -1;
+    if (nameIdx !== -1 && nifIdx > nameIdx) {
+      const addrLines = cleanLines
+        .slice(nameIdx + 1, nifIdx)
+        .map((l) => l.replace(/^.*?(?:FECHA|P[aá]gina)\s*[:;]?\s*[\d\/.-]+\s*/i, '').trim())
+        .filter((l) => l.length >= 4 && !/^(?:FACTURA|FECHA|P[aá]gina|MILLAN|AVDA BAHIA)/i.test(l));
+      if (addrLines.length) {
+        out.address = addrLines.join(', ');
+      }
+    }
+
+    // 8. Concepto principal (primera línea de artículo tras código 06.09.xxxx)
+    const itemMatch = pdfText.match(/\b\d{2}\.\d{2}\.\d{4,}\s+([A-ZÁÉÍÓÚÑ0-9: ,.-]{6,85})/i);
+    if (itemMatch) {
+      const cleanConcept = itemMatch[1].replace(/\s+\d+,\d{2}.*$/, '').trim();
+      if (cleanConcept.length >= 4) out.title = cleanConcept;
+    }
+
+    return out;
+  }
+
+  function findMatchingClient(parsed) {
+    if (!parsed) return null;
+    const normNif = String(parsed.nif || '').toUpperCase().replace(/[\s.-]+/g, '');
+    const normCode = String(parsed.clientCode || '').trim();
+    const normName = String(parsed.clientName || '').toUpperCase().trim();
+
+    return state.clients.find((c) => {
+      const cNif = String(c.cif || '').toUpperCase().replace(/[\s.-]+/g, '');
+      const cCode = String(c.client_code || '').trim();
+      const cName = String(c.name || '').toUpperCase().trim();
+      if (normNif && cNif && cNif === normNif) return true;
+      if (normCode && cCode && cCode === normCode) return true;
+      if (normName.length >= 8 && cName && (cName.includes(normName) || normName.includes(cName))) return true;
+      return false;
+    }) || null;
+  }
+
+  // Autocompletado inteligente: lee el contenido real del PDF de Millán (con OCR automático si es imagen)
   async function applySmartPdfMetadata(file) {
     if (!file) return;
     const kb = Math.max(1, Math.round(file.size / 1024));
+    const metaEl = document.getElementById('adoc-file-meta');
     document.getElementById('adoc-file-name').textContent = `${file.name} (${kb} KB)`;
-    document.getElementById('adoc-file-meta').textContent = 'Analizando PDF de Millán...';
+    metaEl.textContent = 'Analizando PDF de Millán...';
     document.getElementById('adoc-dropzone-empty').classList.add('hidden');
     document.getElementById('adoc-dropzone-selected').classList.remove('hidden');
 
     const detected = [];
-    const pdfText = await extractPdfFirstPageText(file);
+    const pdfText = await extractPdfFirstPageText(file, (statusMsg) => {
+      metaEl.textContent = statusMsg;
+    });
+    const parsed = parseMillanInvoiceText(pdfText);
 
-    if (pdfText) {
-      // 1. Tipo y Número de documento (ej. FACTURA: MC/2026-12.61)
-      const docMatch = pdfText.match(/\b(FACTURA|PRESUPUESTO|ALBAR[AÁ]N)\s*:\s*([A-Z0-9\/._-]{4,30})/i);
-      if (docMatch) {
-        const rawT = docMatch[1].toUpperCase();
-        const typeVal = rawT.startsWith('PRE') ? 'Presupuesto' : (rawT.startsWith('ALB') ? 'Albarán' : 'Factura');
-        document.getElementById('adoc-type').value = typeVal;
-        document.getElementById('adoc-number').value = docMatch[2].trim();
-        detected.push(`${typeVal} ${docMatch[2].trim()}`);
-      }
+    if (parsed.docType) {
+      document.getElementById('adoc-type').value = parsed.docType;
+    }
+    if (parsed.docNumber) {
+      document.getElementById('adoc-number').value = parsed.docNumber;
+      detected.push(`${parsed.docType || 'Doc'} ${parsed.docNumber}`);
+    }
+    if (parsed.docDate) {
+      document.getElementById('adoc-date').value = parsed.docDate;
+      detected.push(`Fecha ${formatDate(parsed.docDate)}`);
+    }
+    if (parsed.amount > 0) {
+      document.getElementById('adoc-amount').value = parsed.amount.toFixed(2);
+      detected.push(formatEuros(parsed.amount));
+    }
+    if (parsed.status) {
+      document.getElementById('adoc-status').value = parsed.status;
+      detected.push(parsed.status);
+    }
+    if (parsed.notes && !document.getElementById('adoc-notes').value.trim()) {
+      document.getElementById('adoc-notes').value = parsed.notes;
+    }
+    if (parsed.title && !document.getElementById('adoc-title').value.trim()) {
+      document.getElementById('adoc-title').value = parsed.title;
+      detected.push('Concepto');
+    }
 
-      // 2. Fecha (ej. FECHA: 28/12/2026)
-      const dateMatch = pdfText.match(/\bFECHA\s*:\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-      if (dateMatch) {
-        const isoDate = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
-        document.getElementById('adoc-date').value = isoDate;
-        detected.push(`Fecha ${dateMatch[1]}/${dateMatch[2]}/${dateMatch[3]}`);
-      }
-
-      // 3. Total Factura (ej. 1.648,94 €)
-      const totalEuroMatch = pdfText.match(/(\d{1,3}(?:\.\d{3})*,\d{2})\s*€/);
-      if (totalEuroMatch) {
-        const numeric = parseFloat(totalEuroMatch[1].replace(/\./g, '').replace(',', '.'));
-        if (!Number.isNaN(numeric) && numeric > 0) {
-          document.getElementById('adoc-amount').value = numeric.toFixed(2);
-          detected.push(`Total ${totalEuroMatch[1]} €`);
+    if (!state.editingDocId && (parsed.nif || parsed.clientCode || parsed.clientName)) {
+      const matched = findMatchingClient(parsed);
+      if (matched) {
+        const existingRadio = document.querySelector('input[name="client_mode"][value="existing"]');
+        if (existingRadio) {
+          existingRadio.checked = true;
+          document.getElementById('adoc-existing-client-box').classList.remove('hidden');
+          document.getElementById('adoc-new-client-box').classList.add('hidden');
         }
-      }
-
-      // 4. Forma de Pago (ej. Forma de Pago: CONTADO -> Pagada) + Salida
-      const notesParts = [];
-      const salidaMatch = pdfText.match(/\bSALIDA\s*:\s*([A-Z0-9\/._-]+)/i);
-      if (salidaMatch) notesParts.push(`Salida: ${salidaMatch[1]}`);
-      const pagoMatch = pdfText.match(/Forma\s+de\s+Pago\s*:\s*([^\n]+)/i);
-      if (pagoMatch) {
-        const pagoTxt = pagoMatch[1].trim();
-        notesParts.push(`Forma de pago: ${pagoTxt}`);
-        if (/CONTADO|PAGAD|TARJETA/i.test(pagoTxt)) {
-          document.getElementById('adoc-status').value = 'Pagada';
-          detected.push('Pagada (Contado)');
+        document.getElementById('adoc-client-id').value = String(matched.id);
+        detected.push(`Cliente detectado: ${matched.name}`);
+      } else if (parsed.nif || parsed.clientName) {
+        const newRadio = document.querySelector('input[name="client_mode"][value="new"]');
+        if (newRadio) {
+          newRadio.checked = true;
+          document.getElementById('adoc-existing-client-box').classList.add('hidden');
+          document.getElementById('adoc-new-client-box').classList.remove('hidden');
         }
-      }
-      const notesInput = document.getElementById('adoc-notes');
-      if (notesParts.length && !notesInput.value.trim()) {
-        notesInput.value = notesParts.join(' · ');
-      }
-
-      // 5. Detectar cliente por NIF/CIF y Código entre paréntesis (ej. MONTERO RODRIGUEZ, RAFAEL (3447) / NIF: 75741452Z)
-      const nifMatch = pdfText.match(/\b(?:NIF|CIF|DNI)\s*:\s*([A-Z0-9]{7,12})\b/i);
-      const clientLineMatch = pdfText.match(/([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ,.&-]{3,80})\s*\((\d{2,8})\)/);
-      const parsedNif = nifMatch ? nifMatch[1].toUpperCase() : '';
-      const parsedCode = clientLineMatch ? clientLineMatch[2] : '';
-      const parsedName = clientLineMatch ? clientLineMatch[1].trim() : '';
-
-      if (!state.editingDocId && (parsedNif || parsedCode)) {
-        const matched = state.clients.find((c) =>
-          (parsedNif && String(c.cif || '').toUpperCase() === parsedNif) ||
-          (parsedCode && String(c.client_code || '') === parsedCode)
-        );
-        if (matched) {
-          const existingRadio = document.querySelector('input[name="client_mode"][value="existing"]');
-          if (existingRadio) {
-            existingRadio.checked = true;
-            document.getElementById('adoc-existing-client-box').classList.remove('hidden');
-            document.getElementById('adoc-new-client-box').classList.add('hidden');
-          }
-          document.getElementById('adoc-client-id').value = String(matched.id);
-          detected.push(`Cliente: ${matched.name}`);
-        } else if (parsedNif) {
-          // Cliente nuevo detectado en la factura: cambiar a modo "Crear cliente nuevo" y precargar datos
-          const newRadio = document.querySelector('input[name="client_mode"][value="new"]');
-          if (newRadio) {
-            newRadio.checked = true;
-            document.getElementById('adoc-existing-client-box').classList.add('hidden');
-            document.getElementById('adoc-new-client-box').classList.remove('hidden');
-          }
-          if (parsedName) document.getElementById('adoc-new-name').value = parsedName;
-          if (parsedCode) document.getElementById('adoc-new-code').value = parsedCode;
-          document.getElementById('adoc-new-cif').value = parsedNif;
-
-          // Intentar extraer domicilio entre la línea del nombre y la línea NIF:
-          const pdfLines = pdfText.split('\n');
-          const nifIdx = pdfLines.findIndex((l) => /\b(?:NIF|CIF|DNI)\s*:/i.test(l));
-          const nameIdx = parsedName ? pdfLines.findIndex((l) => l.includes(parsedName)) : -1;
-          if (nameIdx !== -1 && nifIdx > nameIdx) {
-            const addrLines = pdfLines.slice(nameIdx + 1, nifIdx).filter((l) => !/Página|FACTURA|FECHA/i.test(l));
-            if (addrLines.length) {
-              document.getElementById('adoc-new-address').value = addrLines.join(', ').trim();
-            }
-          }
-          detected.push(`Nuevo cliente (${parsedNif})`);
-        }
-      }
-
-      // 6. Concepto principal (primera línea de artículo tras código 06.09.xxxx o similar)
-      const titleInput = document.getElementById('adoc-title');
-      if (!titleInput.value.trim()) {
-        const itemMatch = pdfText.match(/\b\d{2}\.\d{2}\.\d{4,}\s+([A-ZÁÉÍÓÚÑ0-9: ,.-]{6,85})/i);
-        if (itemMatch) {
-          const cleanConcept = itemMatch[1].replace(/\s+\d+,\d{2}.*$/, '').trim();
-          if (cleanConcept.length >= 4) {
-            titleInput.value = cleanConcept;
-            detected.push('Concepto');
-          }
-        }
+        if (parsed.clientName) document.getElementById('adoc-new-name').value = parsed.clientName;
+        if (parsed.clientCode) document.getElementById('adoc-new-code').value = parsed.clientCode;
+        if (parsed.nif) document.getElementById('adoc-new-cif').value = parsed.nif;
+        if (parsed.address) document.getElementById('adoc-new-address').value = parsed.address;
+        document.getElementById('adoc-new-type').value = parsed.clientType;
+        detected.push(`Cliente nuevo precargado (${parsed.nif || parsed.clientName}) — falta solo el email`);
       }
     }
 
-    // Respaldo por nombre de archivo si el PDF era imagen escaneada o faltaron datos
+    // Respaldo por nombre de archivo si faltaron datos
     const rawName = file.name.replace(/\.pdf$/i, '');
-    const lower = rawName.toLowerCase();
     if (!document.getElementById('adoc-number').value.trim()) {
       const numMatch = rawName.match(/\b((?:MC|MS|FAC|FRA|PRE|PPTO|ALB)[-_\/]?\d{2,4}[-_.]\d{1,6}(?:\.\d{1,4})?)\b/i);
       if (numMatch) {
         document.getElementById('adoc-number').value = numMatch[1].toUpperCase().replace(/_/g, '-');
         detected.push(`Nº ${numMatch[1]}`);
       }
-    }
-    if (!detected.length) {
-      if (/(pre|pres|presupuesto|ppto)/i.test(lower)) document.getElementById('adoc-type').value = 'Presupuesto';
-      else if (/(alb|albaran|albarán)/i.test(lower)) document.getElementById('adoc-type').value = 'Albarán';
     }
     const titleInput = document.getElementById('adoc-title');
     if (!titleInput.value.trim()) {
@@ -768,8 +878,8 @@
       }
     }
 
-    document.getElementById('adoc-file-meta').textContent = detected.length
-      ? `Leído del PDF: ${detected.join(' · ')}`
+    metaEl.textContent = detected.length
+      ? `Detectado: ${detected.join(' · ')}`
       : 'PDF listo para subir (completa los datos manualmente)';
   }
 
@@ -1044,48 +1154,24 @@
     for (let idx = 0; idx < pdfs.length; idx++) {
       const f = pdfs[idx];
       prog.textContent = `Analizando archivo ${idx + 1} de ${pdfs.length}: ${f.name}`;
-      const text = await extractPdfFirstPageText(f);
+      const text = await extractPdfFirstPageText(f, (msg) => {
+        prog.textContent = `[${idx + 1}/${pdfs.length}] ${f.name} — ${msg}`;
+      });
+      const parsed = parseMillanInvoiceText(text);
+      const found = findMatchingClient(parsed);
 
-      let docType = 'Factura';
-      let docNumber = '';
-      let docDate = new Date().toISOString().slice(0, 10);
-      let amount = 0;
-      let status = 'Pendiente';
-      let title = f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
-      let notes = '';
-      let matchedClientId = 0;
-
-      if (text) {
-        const dm = text.match(/\b(FACTURA|PRESUPUESTO|ALBAR[AÁ]N)\s*:\s*([A-Z0-9\/._-]{4,30})/i);
-        if (dm) {
-          const rt = dm[1].toUpperCase();
-          docType = rt.startsWith('PRE') ? 'Presupuesto' : (rt.startsWith('ALB') ? 'Albarán' : 'Factura');
-          docNumber = dm[2].trim();
-        }
-        const dt = text.match(/\bFECHA\s*:\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-        if (dt) docDate = `${dt[3]}-${dt[2]}-${dt[1]}`;
-        const tot = text.match(/(\d{1,3}(?:\.\d{3})*,\d{2})\s*€/);
-        if (tot) amount = parseFloat(tot[1].replace(/\./g, '').replace(',', '.')) || 0;
-        const pago = text.match(/Forma\s+de\s+Pago\s*:\s*([^\n]+)/i);
-        if (pago) {
-          notes = `Forma de pago: ${pago[1].trim()}`;
-          if (/CONTADO|PAGAD|TARJETA/i.test(pago[1])) status = 'Pagada';
-        }
-        const itemM = text.match(/\b\d{2}\.\d{2}\.\d{4,}\s+([A-ZÁÉÍÓÚÑ0-9: ,.-]{6,85})/i);
-        if (itemM) title = itemM[1].replace(/\s+\d+,\d{2}.*$/, '').trim();
-
-        const nifM = text.match(/\b(?:NIF|CIF|DNI)\s*:\s*([A-Z0-9]{7,12})\b/i);
-        const codeM = text.match(/[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ,.&-]{3,80}\s*\((\d{2,8})\)/);
-        const pNif = nifM ? nifM[1].toUpperCase() : '';
-        const pCode = codeM ? codeM[1] : '';
-        const found = state.clients.find((c) =>
-          (pNif && String(c.cif || '').toUpperCase() === pNif) ||
-          (pCode && String(c.client_code || '') === pCode)
-        );
-        if (found) matchedClientId = Number(found.id);
-      }
-
-      state.batchItems.push({ file: f, docType, docNumber, docDate, amount, status, title, notes, clientId: matchedClientId, uploaded: false });
+      state.batchItems.push({
+        file: f,
+        docType: parsed.docType || 'Factura',
+        docNumber: parsed.docNumber || '',
+        docDate: parsed.docDate || new Date().toISOString().slice(0, 10),
+        amount: parsed.amount || 0,
+        status: parsed.status || 'Pendiente',
+        title: parsed.title || f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim(),
+        notes: parsed.notes || '',
+        clientId: found ? Number(found.id) : 0,
+        uploaded: false,
+      });
     }
 
     prog.classList.add('hidden');

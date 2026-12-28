@@ -1,1 +1,1 @@
-feat: permitir al cliente cambiar su correo electronico y bloquear la edicion de su CIF/DNI en Configuracion del perfil
+feat: añadir OCR automatico con Tesseract.js para detectar clientes y datos en facturas PDF de imagen de Millan
