@@ -2030,6 +2030,65 @@ try {
             $updMsg = "Documento {$docNumber} actualizado correctamente." . ($notifiedPaid ? ' Cliente notificado del pago.' : '');
             respond(['ok' => true, 'notified_paid' => $notifiedPaid, 'message' => $updMsg]);
 
+        case 'admin_quick_status':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $staffActor = requireStaff($pdo);
+            $body = getJsonBody();
+            $ids = $body['ids'] ?? [];
+            if (!is_array($ids) && !empty($body['id'])) {
+                $ids = [(int) $body['id']];
+            }
+            $status = cleanText($body['status'] ?? '', 40);
+            if (!in_array($status, DOC_STATUSES, true)) {
+                respond(['ok' => false, 'error' => 'Estado no válido.'], 422);
+            }
+
+            $updated = 0;
+            $paidNotified = 0;
+            foreach ($ids as $rawId) {
+                $docId = (int) $rawId;
+                if ($docId <= 0) {
+                    continue;
+                }
+                $stmt = $pdo->prepare('SELECT d.*, u.name AS client_name, u.email AS client_email, u.email_notifications FROM documents d JOIN users u ON u.id = d.user_id WHERE d.id = ?');
+                $stmt->execute([$docId]);
+                $doc = $stmt->fetch();
+                if (!$doc || $doc['status'] === $status) {
+                    continue;
+                }
+                $pdo->prepare("UPDATE documents SET status = ?, updated_at = datetime('now') WHERE id = ?")->execute([$status, $docId]);
+                $updated++;
+
+                if ($doc['doc_type'] === 'Factura' && $status === 'Pagada') {
+                    $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, ?, ?, ?, 0)')
+                        ->execute([
+                            (int) $doc['user_id'],
+                            $docId,
+                            'Factura pagada: ' . $doc['doc_number'],
+                            'Hemos registrado el pago de tu factura "' . $doc['title'] . '" (' . number_format((float) $doc['amount'], 2, ',', '.') . ' €). Gracias.',
+                        ]);
+                    if ((int) ($doc['email_notifications'] ?? 0) === 1 && !empty($doc['client_email'])) {
+                        sendPortalEmail(
+                            $doc['client_email'],
+                            "Pago confirmado: Factura {$doc['doc_number']} — Millán Chiclana",
+                            "Hola {$doc['client_name']},\n\nTe confirmamos que tu factura {$doc['doc_number']} ({$doc['title']}) por importe de " . number_format((float) $doc['amount'], 2, ',', '.') . " € figura ya como PAGADA en tu Portal de Clientes.\n\nUn saludo,\nMillán Chiclana",
+                            $pdo
+                        );
+                    }
+                    $paidNotified++;
+                }
+            }
+
+            if ($updated > 0) {
+                logActivity($pdo, $staffActor, 'Cambio rápido de estado', "{$updated} documento(s) pasados a '{$status}'");
+            }
+            $msg = $updated === 1
+                ? "Estado actualizado a '{$status}'." . ($paidNotified ? ' Cliente notificado.' : '')
+                : "{$updated} documentos actualizados a '{$status}'." . ($paidNotified ? " {$paidNotified} notificaciones de pago enviadas." : '');
+            respond(['ok' => true, 'updated' => $updated, 'paid_notified' => $paidNotified, 'message' => $msg]);
+
         case 'admin_delete_document':
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);

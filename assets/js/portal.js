@@ -27,6 +27,9 @@
     viewingDoc: null,
     deferredPwaPrompt: null,
     batchItems: [],
+    staffPage: 1,
+    staffPageSize: 25,
+    selectedDocIds: new Set(),
   };
 
   function isStaffUser() {
@@ -236,7 +239,113 @@
     }
   }
 
+  function updateStaffBulkBar() {
+    const bar = document.getElementById('staff-bulk-bar');
+    const count = state.selectedDocIds.size;
+    if (!bar) return;
+    bar.classList.toggle('hidden', count === 0);
+    document.getElementById('staff-bulk-count').textContent =
+      `${count} ${count === 1 ? 'documento seleccionado' : 'documentos seleccionados'}`;
+  }
+
+  function renderStaffDocumentsTable() {
+    const wrapper = document.getElementById('staff-documents-wrapper');
+    const grouped = document.getElementById('documents-grouped-container');
+    const emptyState = document.getElementById('documents-empty-state');
+    const countLabel = document.getElementById('docs-count-label');
+    const tbody = document.getElementById('staff-documents-tbody');
+    const docs = state.documents || [];
+    const isAdmin = isAdminUser();
+
+    grouped.classList.add('hidden');
+    countLabel.textContent = `${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`;
+
+    if (docs.length === 0) {
+      wrapper.classList.add('hidden');
+      emptyState.classList.remove('hidden');
+      return;
+    }
+
+    emptyState.classList.add('hidden');
+    wrapper.classList.remove('hidden');
+
+    const totalPages = Math.max(1, Math.ceil(docs.length / state.staffPageSize));
+    if (state.staffPage > totalPages) state.staffPage = totalPages;
+    const startIdx = (state.staffPage - 1) * state.staffPageSize;
+    const pageDocs = docs.slice(startIdx, startIdx + state.staffPageSize);
+
+    const statusOptions = ['Pendiente', 'Pagada', 'Aceptado', 'Entregado', 'En revisión', 'Rechazado'];
+
+    tbody.innerHTML = pageDocs
+      .map((doc) => {
+        const checked = state.selectedDocIds.has(Number(doc.id));
+        const seen = Number(doc.is_seen_by_client) === 1;
+        return `
+          <tr class="hover:bg-[#F9FAFB] ${checked ? 'bg-zinc-100/70' : ''}">
+            <td class="py-2.5 pl-4 pr-2 align-middle">
+              <input type="checkbox" data-staff-check="${doc.id}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-[#111111] cursor-pointer" />
+            </td>
+            <td class="py-2.5 px-3 align-middle whitespace-nowrap text-xs font-mono text-[#52525B]">
+              ${escapeHtml(formatDate(doc.doc_date))}
+            </td>
+            <td class="py-2.5 px-3 align-middle whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold ${docTypeClasses(doc.doc_type)}">${escapeHtml(doc.doc_type)}</span>
+              <span class="block text-xs font-mono font-extrabold text-[#111111] mt-0.5">${escapeHtml(doc.doc_number)}</span>
+            </td>
+            <td class="py-2.5 px-3 align-middle max-w-[200px]">
+              <button type="button" data-filter-by-client="${doc.user_id}" title="Filtrar solo este cliente" class="text-left font-bold text-xs text-[#18181B] hover:underline truncate block max-w-full cursor-pointer">
+                ${escapeHtml(doc.client_name)}
+              </button>
+              <span class="block text-[10px] font-mono text-[#71717A] truncate">${escapeHtml(doc.client_cif || doc.client_email)}</span>
+            </td>
+            <td class="py-2.5 px-3 align-middle max-w-[240px]">
+              <p class="font-semibold text-xs text-[#18181B] truncate" title="${escapeHtml(doc.title)}">${escapeHtml(doc.title)}</p>
+              <span class="block text-[10px] text-[#71717A]">${escapeHtml(doc.sede)}</span>
+            </td>
+            <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap font-extrabold text-xs text-[#111111]">
+              ${formatEuros(doc.amount)}
+            </td>
+            <td class="py-2.5 px-3 align-middle whitespace-nowrap">
+              <select data-quick-status="${doc.id}" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${statusClasses(doc.status)}">
+                ${statusOptions.map((st) => `<option value="${st}" ${doc.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-2.5 px-3 align-middle text-center whitespace-nowrap">
+              ${seen
+                ? `<span title="Abierto por el cliente${doc.first_seen_at ? ' el ' + escapeHtml(doc.first_seen_at) : ''}" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">✓ Visto</span>`
+                : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-500 border border-zinc-200">Sin abrir</span>'}
+            </td>
+            <td class="py-2.5 pl-2 pr-4 align-middle text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" data-doc-action="view" data-id="${doc.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#111111] hover:bg-[#27272A] text-white cursor-pointer">PDF</button>
+                <button type="button" data-doc-action="edit" data-id="${doc.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Editar</button>
+                ${isAdmin ? `<button type="button" data-doc-action="delete" data-id="${doc.id}" class="px-2 py-1 rounded-lg text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">×</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const endIdx = Math.min(docs.length, startIdx + pageDocs.length);
+    document.getElementById('staff-page-info').textContent = `Mostrando ${startIdx + 1}–${endIdx} de ${docs.length}`;
+    document.getElementById('staff-page-num').textContent = `${state.staffPage} / ${totalPages}`;
+    document.getElementById('staff-prev-page').disabled = state.staffPage <= 1;
+    document.getElementById('staff-next-page').disabled = state.staffPage >= totalPages;
+
+    const allChecked = pageDocs.length > 0 && pageDocs.every((d) => state.selectedDocIds.has(Number(d.id)));
+    document.getElementById('staff-select-all').checked = allChecked;
+    updateStaffBulkBar();
+  }
+
   function renderGroupedDocuments() {
+    if (isStaffUser()) {
+      renderStaffDocumentsTable();
+      return;
+    }
+    document.getElementById('staff-documents-wrapper').classList.add('hidden');
+    document.getElementById('documents-grouped-container').classList.remove('hidden');
+
     const container = document.getElementById('documents-grouped-container');
     const emptyState = document.getElementById('documents-empty-state');
     const countLabel = document.getElementById('docs-count-label');
@@ -1095,6 +1204,7 @@
     document.getElementById('btn-batch-upload').classList.toggle('hidden', !isStaff);
     document.getElementById('admin-tabs-bar').classList.toggle('hidden', !isStaff);
     document.getElementById('admin-exec-summary').classList.toggle('hidden', !isStaff);
+    document.getElementById('client-kpis-row').classList.toggle('hidden', isStaff);
     document.getElementById('client-tabs-bar').classList.toggle('hidden', isStaff);
     document.getElementById('admin-client-filter-row').classList.toggle('hidden', !isStaff);
 
@@ -1314,8 +1424,15 @@
       loadDocuments();
     });
 
-    // Acciones en tarjetas de documentos
-    document.getElementById('documents-grouped-container').addEventListener('click', (e) => {
+    // Acciones en tarjetas de documentos (Vista Cliente) y Tabla Backoffice (Staff)
+    const handleDocButtonClick = (e) => {
+      const filterCliBtn = e.target.closest('button[data-filter-by-client]');
+      if (filterCliBtn) {
+        document.getElementById('filter-client').value = filterCliBtn.getAttribute('data-filter-by-client');
+        state.staffPage = 1;
+        loadDocuments();
+        return;
+      }
       const btn = e.target.closest('button[data-doc-action]');
       if (!btn) return;
       const action = btn.getAttribute('data-doc-action');
@@ -1328,12 +1445,105 @@
       if (action === 'edit') openAdminDocModal(id);
       if (action === 'delete') {
         const doc = state.documents.find((d) => Number(d.id) === Number(id));
+        state.deletingClientId = null;
         state.deletingDocId = Number(id);
         document.getElementById('delete-modal-desc').textContent = doc
           ? `Se eliminará permanentemente ${doc.doc_type} ${doc.doc_number} ("${doc.title}") y su archivo PDF.`
           : 'Esta acción no se puede deshacer.';
         openModal('delete-modal');
       }
+    };
+    document.getElementById('documents-grouped-container').addEventListener('click', handleDocButtonClick);
+    document.getElementById('staff-documents-tbody').addEventListener('click', handleDocButtonClick);
+
+    // Cambio rápido de estado inline en tabla Backoffice + checkboxes de selección múltiple
+    document.getElementById('staff-documents-tbody').addEventListener('change', async (e) => {
+      const chk = e.target.closest('input[data-staff-check]');
+      if (chk) {
+        const id = Number(chk.getAttribute('data-staff-check'));
+        if (chk.checked) state.selectedDocIds.add(id);
+        else state.selectedDocIds.delete(id);
+        updateStaffBulkBar();
+        return;
+      }
+      const sel = e.target.closest('select[data-quick-status]');
+      if (sel) {
+        const id = Number(sel.getAttribute('data-quick-status'));
+        const newStatus = sel.value;
+        const res = await api('admin_quick_status', { method: 'POST', body: { ids: [id], status: newStatus } });
+        showToast(res.ok ? res.message : (res.error || 'Error al cambiar estado.'), res.ok ? 'success' : 'error');
+        if (res.ok) await loadDocuments();
+      }
+    });
+
+    // Seleccionar todos en la página actual + acciones masivas + paginación Backoffice
+    document.getElementById('staff-select-all').addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      document.querySelectorAll('#staff-documents-tbody input[data-staff-check]').forEach((inp) => {
+        inp.checked = checked;
+        const id = Number(inp.getAttribute('data-staff-check'));
+        if (checked) state.selectedDocIds.add(id);
+        else state.selectedDocIds.delete(id);
+      });
+      updateStaffBulkBar();
+    });
+    document.getElementById('btn-bulk-clear').addEventListener('click', () => {
+      state.selectedDocIds.clear();
+      renderStaffDocumentsTable();
+    });
+    document.querySelectorAll('[data-bulk-status]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ids = [...state.selectedDocIds];
+        if (!ids.length) return;
+        const status = btn.getAttribute('data-bulk-status');
+        const res = await api('admin_quick_status', { method: 'POST', body: { ids, status } });
+        showToast(res.ok ? res.message : (res.error || 'Error en acción masiva.'), res.ok ? 'success' : 'error');
+        if (res.ok) {
+          state.selectedDocIds.clear();
+          await loadDocuments();
+        }
+      });
+    });
+    document.getElementById('staff-page-size').addEventListener('change', (e) => {
+      state.staffPageSize = Number(e.target.value) || 25;
+      state.staffPage = 1;
+      renderStaffDocumentsTable();
+    });
+    document.getElementById('staff-prev-page').addEventListener('click', () => {
+      if (state.staffPage > 1) {
+        state.staffPage--;
+        renderStaffDocumentsTable();
+      }
+    });
+    document.getElementById('staff-next-page').addEventListener('click', () => {
+      state.staffPage++;
+      renderStaffDocumentsTable();
+    });
+
+    // Tarjetas del Resumen Ejecutivo clicables para filtrar al instante
+    document.querySelectorAll('[data-exec-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const f = btn.getAttribute('data-exec-filter');
+        if (f === 'open_inquiries') {
+          switchAdminTab('inquiries');
+        } else if (f === 'pending_clients') {
+          switchAdminTab('clients');
+          document.getElementById('admin-client-status-filter').value = 'pending';
+          renderAdminClientsTable();
+        } else if (f === 'pending_invoices') {
+          switchAdminTab('documents');
+          state.activeDocType = 'Factura';
+          document.getElementById('filter-status').value = 'Pendiente';
+          state.staffPage = 1;
+          loadDocuments();
+        } else if (f === 'pending_quotes') {
+          switchAdminTab('documents');
+          state.activeDocType = 'Presupuesto';
+          document.getElementById('filter-status').value = 'Pendiente';
+          state.staffPage = 1;
+          loadDocuments();
+        }
+      });
     });
 
     // Botones dentro del Visor PDF

@@ -1,1 +1,1 @@
-feat: añadir subida masiva de PDFs en lote, rol Empleado/Comercial, aviso factura pagada, banner global, auditoria y ajustes IBAN/SMTP
+feat: rediseñar panel de Administrador y Empleado como Backoffice con tabla densa, estado rapido inline, acciones masivas y paginacion
