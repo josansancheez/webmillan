@@ -1,1 +1,1 @@
-style: quitar texto (opcional) de las etiquetas de formularios en Portal de Clientes
+feat: activar modal de telefono con QR y selector de Sedes Exposicion/Almacen en el boton superior del Portal de Clientes
