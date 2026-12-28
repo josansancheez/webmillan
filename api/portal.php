@@ -1676,6 +1676,57 @@ try {
             ");
             respond(['ok' => true, 'clients' => $stmt->fetchAll()]);
 
+        case 'admin_create_client':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $staffActor = requireStaff($pdo);
+            $body = getJsonBody();
+            $name = cleanText($body['name'] ?? '', 140);
+            $clientCode = cleanText($body['client_code'] ?? '', 30);
+            $cif = normalizeCifDni($body['cif'] ?? '');
+            $address = cleanText($body['address'] ?? '', 240);
+            $phone = cleanText($body['phone'] ?? '', 30);
+            $email = strtolower(cleanText($body['email'] ?? '', 160));
+            $clientType = cleanText($body['client_type'] ?? 'Profesional', 30);
+            if (!in_array($clientType, CLIENT_TYPES, true)) {
+                $clientType = 'Profesional';
+            }
+
+            if (mb_strlen($name) < 2) {
+                respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos es obligatoria.'], 422);
+            }
+            if (!isValidSpanishCifDni($cif)) {
+                respond(['ok' => false, 'error' => 'Introduce un CIF, DNI o NIE español válido (ej. 75741452Z o B72232101).'], 422);
+            }
+            if (mb_strlen($address) < 5) {
+                respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
+            }
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                respond(['ok' => false, 'error' => 'El correo electrónico es obligatorio y debe ser válido.'], 422);
+            }
+
+            $dupEmail = $pdo->prepare('SELECT id, name FROM users WHERE email = ?');
+            $dupEmail->execute([$email]);
+            if ($foundEmail = $dupEmail->fetch()) {
+                respond(['ok' => false, 'error' => "Ya existe un usuario registrado con el correo {$email} ({$foundEmail['name']}). No se permiten duplicados."], 409);
+            }
+
+            $dupCif = $pdo->prepare("SELECT id, name FROM users WHERE cif = ? AND role = 'cliente'");
+            $dupCif->execute([$cif]);
+            if ($foundCif = $dupCif->fetch()) {
+                respond(['ok' => false, 'error' => "Ya existe un cliente registrado con el CIF/DNI {$cif} ({$foundCif['name']}). No se pueden crear dos empresas ni personas físicas con el mismo CIF/DNI."], 409);
+            }
+
+            $pdo->prepare('
+                INSERT INTO users (name, company, client_code, cif, address, phone, email, client_type, password_hash, role, email_notifications, password_set)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
+            ')->execute([$name, $name, $clientCode, $cif, $address, $phone, $email, $clientType]);
+            $newClientId = (int) $pdo->lastInsertId();
+
+            logActivity($pdo, $staffActor, 'Cliente creado', "{$name} ({$cif} · {$email})");
+            respond(['ok' => true, 'id' => $newClientId, 'message' => "Cliente \"{$name}\" creado correctamente (deberá solicitar su contraseña)."], 201);
+
         case 'admin_update_client':
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);

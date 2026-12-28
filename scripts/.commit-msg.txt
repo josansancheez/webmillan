@@ -1,1 +1,1 @@
-feat: añadir OCR automatico con Tesseract.js para detectar clientes y datos en facturas PDF de imagen de Millan
+feat: añadir boton Crear Cliente y endpoint admin_create_client en la pestaña Clientes Registrados

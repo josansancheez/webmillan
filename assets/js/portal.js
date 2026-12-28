@@ -1826,7 +1826,17 @@
       showToast('Concepto copiado al portapapeles.');
     });
 
-    // Admin: filtros de clientes + acciones (editar, reenviar código, suspender, eliminar)
+    // Admin: botón Crear Cliente + filtros + acciones (editar, reenviar código, suspender, eliminar)
+    document.getElementById('btn-admin-new-client').addEventListener('click', () => {
+      document.getElementById('admin-client-form').reset();
+      document.getElementById('acli-id').value = '';
+      document.getElementById('admin-client-modal-title').textContent = 'Crear Nuevo Cliente';
+      document.getElementById('admin-client-submit-btn').textContent = 'Crear Cliente';
+      document.getElementById('admin-client-error').classList.add('hidden');
+      openModal('admin-client-modal');
+      document.getElementById('acli-name').focus();
+    });
+
     document.getElementById('admin-client-search').addEventListener('input', renderAdminClientsTable);
     document.getElementById('admin-client-type-filter').addEventListener('change', renderAdminClientsTable);
     document.getElementById('admin-client-status-filter').addEventListener('change', renderAdminClientsTable);
@@ -1840,6 +1850,8 @@
       if (!c) return;
 
       if (action === 'edit') {
+        document.getElementById('admin-client-modal-title').textContent = 'Editar Datos de Cliente';
+        document.getElementById('admin-client-submit-btn').textContent = 'Guardar Cliente';
         document.getElementById('acli-id').value = String(c.id);
         document.getElementById('acli-name').value = c.name || '';
         document.getElementById('acli-cif').value = c.cif || '';
@@ -1870,10 +1882,12 @@
       e.preventDefault();
       const err = document.getElementById('admin-client-error');
       err.classList.add('hidden');
-      const res = await api('admin_update_client', {
+      const cid = Number(document.getElementById('acli-id').value || 0);
+      const endpoint = cid > 0 ? 'admin_update_client' : 'admin_create_client';
+      const res = await api(endpoint, {
         method: 'POST',
         body: {
-          id: Number(document.getElementById('acli-id').value),
+          id: cid > 0 ? cid : undefined,
           name: document.getElementById('acli-name').value.trim(),
           cif: document.getElementById('acli-cif').value.trim(),
           address: document.getElementById('acli-address').value.trim(),
