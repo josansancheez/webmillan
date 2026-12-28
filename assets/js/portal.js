@@ -969,8 +969,14 @@
         }
         return;
       }
-      showToast(res.message);
-      await enterDashboard(res.user);
+      // Mostrar cartel "Contraseña correcta, entrando..." con símbolo de carga mientras carga el portal
+      const enteringOverlay = document.getElementById('portal-entering-overlay');
+      enteringOverlay?.classList.remove('hidden');
+      await Promise.all([
+        enterDashboard(res.user),
+        new Promise((resolve) => setTimeout(resolve, 1100)),
+      ]);
+      enteringOverlay?.classList.add('hidden');
     });
 
     // Paso 1 Activación: Solicitar código por correo
@@ -1012,8 +1018,14 @@
         setAuthMessage(res.error || 'Código incorrecto.');
         return;
       }
-      showToast(res.message);
-      await enterDashboard(res.user);
+      // Mostrar cartel "Contraseña correcta, entrando..." con símbolo de carga mientras carga el portal
+      const enteringOverlay = document.getElementById('portal-entering-overlay');
+      enteringOverlay?.classList.remove('hidden');
+      await Promise.all([
+        enterDashboard(res.user),
+        new Promise((resolve) => setTimeout(resolve, 1100)),
+      ]);
+      enteringOverlay?.classList.add('hidden');
     });
 
     // Logout

@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228161255" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228161255" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228161255" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228161255" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228161408" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228161408" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228161408" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228161408" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228161255" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228161408" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -165,6 +165,23 @@
         <span class="text-sm font-bold text-[#18181B]">Cargando Portal de Clientes...</span>
       </div>
     </section>
+
+    <!-- CARTEL DE TRANSICIÓN: CONTRASEÑA CORRECTA, ENTRANDO... -->
+    <div id="portal-entering-overlay" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" role="status" aria-live="polite">
+      <div class="bg-white rounded-3xl max-w-sm w-full p-7 sm:p-8 text-center shadow-2xl border border-[#E5E7EB]">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+          </svg>
+        </div>
+        <h2 class="text-lg font-extrabold text-[#18181B]">Contraseña correcta</h2>
+        <p class="text-sm text-[#52525B] mt-1 mb-5">Entrando en tu Portal de Clientes...</p>
+        <div class="inline-flex items-center justify-center gap-2.5 px-4 py-2 rounded-full bg-[#F4F4F5] border border-[#E5E7EB]">
+          <span class="w-4 h-4 rounded-full border-2 border-[#111111] border-t-transparent animate-spin"></span>
+          <span class="text-xs font-bold text-[#3F3F46]">Cargando tus documentos</span>
+        </div>
+      </div>
+    </div>
 
     <!-- ======================================================================
          VISTA 1: LOGIN Y ACTIVACIÓN / SOLICITUD DE CONTRASEÑA POR EMAIL

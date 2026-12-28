@@ -1,1 +1,1 @@
-feat: adaptar Portal de Clientes al formato real de facturas Millan (lectura PDF.js automatica y codigo de cliente)
+feat: mostrar cartel de transicion Contrasena correcta entrando con indicador de carga al iniciar sesion
