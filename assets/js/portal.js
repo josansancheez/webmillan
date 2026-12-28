@@ -667,6 +667,11 @@
       clientCode: '',
       clientName: '',
       address: '',
+      street: '',
+      postalCode: '',
+      city: '',
+      province: '',
+      country: 'España',
       clientType: 'Profesional',
     };
     if (!pdfText) return out;
@@ -761,6 +766,14 @@
         .filter((l) => l.length >= 4 && !/^(?:FACTURA|FECHA|P[aá]gina|MILLAN|AVDA BAHIA)/i.test(l));
       if (addrLines.length) {
         out.address = addrLines.join(', ');
+        out.street = addrLines[0] || '';
+        const cpLine = addrLines.find((l) => /\b\d{5}\b/.test(l)) || '';
+        const cpMatch = cpLine.match(/\b(\d{5})\s+([^(]+?)(?:\s*\(([^)]+)\))?$/);
+        if (cpMatch) {
+          out.postalCode = cpMatch[1].trim();
+          out.city = cpMatch[2].trim();
+          out.province = (cpMatch[3] || '').trim();
+        }
       }
     }
 
@@ -855,7 +868,11 @@
         if (parsed.clientName) document.getElementById('adoc-new-name').value = parsed.clientName;
         if (parsed.clientCode) document.getElementById('adoc-new-code').value = parsed.clientCode;
         if (parsed.nif) document.getElementById('adoc-new-cif').value = parsed.nif;
-        if (parsed.address) document.getElementById('adoc-new-address').value = parsed.address;
+        if (parsed.street) document.getElementById('adoc-new-street').value = parsed.street;
+        if (parsed.postalCode) document.getElementById('adoc-new-postal').value = parsed.postalCode;
+        if (parsed.city) document.getElementById('adoc-new-city').value = parsed.city;
+        if (parsed.province) document.getElementById('adoc-new-province').value = parsed.province;
+        document.getElementById('adoc-new-country').value = parsed.country || 'España';
         document.getElementById('adoc-new-type').value = parsed.clientType;
         detected.push(`Cliente nuevo precargado (${parsed.nif || parsed.clientName}) — falta solo el email`);
       }
@@ -1772,7 +1789,11 @@
       if (!state.user) return;
       document.getElementById('prof-name').value = state.user.name || '';
       document.getElementById('prof-cif').value = state.user.cif || '';
-      document.getElementById('prof-address').value = state.user.address || '';
+      document.getElementById('prof-street').value = state.user.street || state.user.address || '';
+      document.getElementById('prof-postal').value = state.user.postal_code || '';
+      document.getElementById('prof-city').value = state.user.city || '';
+      document.getElementById('prof-province').value = state.user.province || '';
+      document.getElementById('prof-country').value = state.user.country || 'España';
       document.getElementById('prof-phone').value = state.user.phone || '';
       document.getElementById('prof-email').value = state.user.email || '';
       document.getElementById('prof-email-notif').checked = !!state.user.email_notifications;
@@ -1790,7 +1811,11 @@
         method: 'POST',
         body: {
           name: document.getElementById('prof-name').value.trim(),
-          address: document.getElementById('prof-address').value.trim(),
+          street: document.getElementById('prof-street').value.trim(),
+          postal_code: document.getElementById('prof-postal').value.trim(),
+          city: document.getElementById('prof-city').value.trim(),
+          province: document.getElementById('prof-province').value.trim(),
+          country: document.getElementById('prof-country').value.trim(),
           phone: document.getElementById('prof-phone').value.trim(),
           email: document.getElementById('prof-email').value.trim(),
           email_notifications: document.getElementById('prof-email-notif').checked,
@@ -1830,6 +1855,7 @@
     document.getElementById('btn-admin-new-client').addEventListener('click', () => {
       document.getElementById('admin-client-form').reset();
       document.getElementById('acli-id').value = '';
+      document.getElementById('acli-country').value = 'España';
       document.getElementById('admin-client-modal-title').textContent = 'Crear Nuevo Cliente';
       document.getElementById('admin-client-submit-btn').textContent = 'Crear Cliente';
       document.getElementById('admin-client-error').classList.add('hidden');
@@ -1855,7 +1881,11 @@
         document.getElementById('acli-id').value = String(c.id);
         document.getElementById('acli-name').value = c.name || '';
         document.getElementById('acli-cif').value = c.cif || '';
-        document.getElementById('acli-address').value = c.address || '';
+        document.getElementById('acli-street').value = c.street || c.address || '';
+        document.getElementById('acli-postal').value = c.postal_code || '';
+        document.getElementById('acli-city').value = c.city || '';
+        document.getElementById('acli-province').value = c.province || '';
+        document.getElementById('acli-country').value = c.country || 'España';
         document.getElementById('acli-phone').value = c.phone || '';
         document.getElementById('acli-email').value = c.email || '';
         document.getElementById('acli-code').value = c.client_code || '';
@@ -1890,7 +1920,11 @@
           id: cid > 0 ? cid : undefined,
           name: document.getElementById('acli-name').value.trim(),
           cif: document.getElementById('acli-cif').value.trim(),
-          address: document.getElementById('acli-address').value.trim(),
+          street: document.getElementById('acli-street').value.trim(),
+          postal_code: document.getElementById('acli-postal').value.trim(),
+          city: document.getElementById('acli-city').value.trim(),
+          province: document.getElementById('acli-province').value.trim(),
+          country: document.getElementById('acli-country').value.trim(),
           phone: document.getElementById('acli-phone').value.trim(),
           email: document.getElementById('acli-email').value.trim(),
           client_code: document.getElementById('acli-code').value.trim(),

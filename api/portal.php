@@ -132,6 +132,41 @@ function isValidSpanishCifDni(string $id): bool
     return (bool) preg_match('/^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])$/', $id);
 }
 
+function parseAddressFields(array $src, string $prefix = ''): array
+{
+    $street   = cleanText($src[$prefix . 'street'] ?? '', 160);
+    $postal   = cleanText($src[$prefix . 'postal_code'] ?? '', 15);
+    $city     = cleanText($src[$prefix . 'city'] ?? '', 80);
+    $province = cleanText($src[$prefix . 'province'] ?? '', 80);
+    $country  = cleanText($src[$prefix . 'country'] ?? 'España', 80);
+
+    if (mb_strlen($street) < 3) {
+        respond(['ok' => false, 'error' => 'La dirección (calle y número) es obligatoria.'], 422);
+    }
+    if (mb_strlen($postal) < 4) {
+        respond(['ok' => false, 'error' => 'El código postal es obligatorio.'], 422);
+    }
+    if (mb_strlen($city) < 2) {
+        respond(['ok' => false, 'error' => 'La población es obligatoria.'], 422);
+    }
+    if (mb_strlen($province) < 2) {
+        respond(['ok' => false, 'error' => 'La provincia es obligatoria.'], 422);
+    }
+    if (mb_strlen($country) < 2) {
+        respond(['ok' => false, 'error' => 'El país es obligatorio.'], 422);
+    }
+
+    $full = "{$street}, {$postal} {$city} ({$province}), {$country}";
+    return [
+        'street'      => $street,
+        'postal_code' => $postal,
+        'city'        => $city,
+        'province'    => $province,
+        'country'     => $country,
+        'address'     => $full,
+    ];
+}
+
 function pdfStorageDir(): string
 {
     $dir = dirname(__DIR__) . '/data/pdfs';
@@ -392,6 +427,11 @@ function initSchemaAndSeed(PDO $pdo): void
             client_code TEXT NOT NULL DEFAULT '',
             cif TEXT NOT NULL DEFAULT '',
             address TEXT NOT NULL DEFAULT '',
+            street TEXT NOT NULL DEFAULT '',
+            postal_code TEXT NOT NULL DEFAULT '',
+            city TEXT NOT NULL DEFAULT '',
+            province TEXT NOT NULL DEFAULT '',
+            country TEXT NOT NULL DEFAULT 'España',
             phone TEXT NOT NULL DEFAULT '',
             email TEXT NOT NULL UNIQUE,
             password_hash TEXT NOT NULL DEFAULT '',
@@ -415,6 +455,11 @@ function initSchemaAndSeed(PDO $pdo): void
     $userMigrations = [
         'client_code'           => "ALTER TABLE users ADD COLUMN client_code TEXT NOT NULL DEFAULT ''",
         'address'               => "ALTER TABLE users ADD COLUMN address TEXT NOT NULL DEFAULT ''",
+        'street'                => "ALTER TABLE users ADD COLUMN street TEXT NOT NULL DEFAULT ''",
+        'postal_code'           => "ALTER TABLE users ADD COLUMN postal_code TEXT NOT NULL DEFAULT ''",
+        'city'                  => "ALTER TABLE users ADD COLUMN city TEXT NOT NULL DEFAULT ''",
+        'province'              => "ALTER TABLE users ADD COLUMN province TEXT NOT NULL DEFAULT ''",
+        'country'               => "ALTER TABLE users ADD COLUMN country TEXT NOT NULL DEFAULT 'España'",
         'session_timeout'       => "ALTER TABLE users ADD COLUMN session_timeout TEXT NOT NULL DEFAULT '1w'",
         'client_type'           => "ALTER TABLE users ADD COLUMN client_type TEXT NOT NULL DEFAULT 'Profesional'",
         'is_active'             => "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
@@ -556,17 +601,22 @@ function initSchemaAndSeed(PDO $pdo): void
         return;
     }
 
-    // Sembrar Admin + 1 Cliente activo + 1 Cliente pendiente de activar contraseña
+    // Sembrar Admin + Empleado + 1 Cliente activo + 1 Cliente pendiente de activar contraseña
     $insUser = $pdo->prepare('
-        INSERT INTO users (name, company, cif, address, phone, email, password_hash, role, email_notifications, password_set)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO users (name, company, cif, address, street, postal_code, city, province, country, phone, email, password_hash, role, email_notifications, password_set)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ');
 
     $insUser->execute([
         'Millán Servicios Montajes e Interiorismos S.L.',
         'Millán Chiclana',
         'B72232101',
-        'Av. Bahía de Algeciras N23, Pol. Ind. Pelagatos, 11130 Chiclana de la Frontera (Cádiz)',
+        'Av. Bahía de Algeciras N23, 11130 Chiclana de la Frontera (Cádiz), España',
+        'Av. Bahía de Algeciras N23',
+        '11130',
+        'Chiclana de la Frontera',
+        'Cádiz',
+        'España',
         '956 53 61 04',
         'admin@millanchiclana.com',
         password_hash('Admin2026!', PASSWORD_DEFAULT),
@@ -579,7 +629,12 @@ function initSchemaAndSeed(PDO $pdo): void
         'Comercial Millán Chiclana',
         'Millán Servicios Montajes e Interiorismos S.L.',
         'B72232101',
-        'Av. Bahía de Algeciras N23, Pol. Ind. Pelagatos, 11130 Chiclana de la Frontera (Cádiz)',
+        'Av. Bahía de Algeciras N23, 11130 Chiclana de la Frontera (Cádiz), España',
+        'Av. Bahía de Algeciras N23',
+        '11130',
+        'Chiclana de la Frontera',
+        'Cádiz',
+        'España',
         '956 53 61 04',
         'comercial@millanchiclana.com',
         password_hash('Comercial2026!', PASSWORD_DEFAULT),
@@ -592,7 +647,12 @@ function initSchemaAndSeed(PDO $pdo): void
         'Reformas Bahía S.L. (Carlos Mendoza)',
         'Reformas Bahía S.L.',
         'B11987654',
-        'C/ La Vega 45, 11130 Chiclana de la Frontera (Cádiz)',
+        'C/ La Vega 45, 11130 Chiclana de la Frontera (Cádiz), España',
+        'C/ La Vega 45',
+        '11130',
+        'Chiclana de la Frontera',
+        'Cádiz',
+        'España',
         '654 321 987',
         'cliente@millanchiclana.com',
         password_hash('Millan2026!', PASSWORD_DEFAULT),
@@ -606,7 +666,12 @@ function initSchemaAndSeed(PDO $pdo): void
         'Construcciones La Barrosa S.L. (Laura Domínguez)',
         'Construcciones La Barrosa S.L.',
         'B11445566',
-        'Camino de la Laguna 18, 11139 Chiclana de la Frontera (Cádiz)',
+        'Camino de la Laguna 18, 11139 Chiclana de la Frontera (Cádiz), España',
+        'Camino de la Laguna 18',
+        '11139',
+        'Chiclana de la Frontera',
+        'Cádiz',
+        'España',
         '611 223 344',
         'nuevo@millanchiclana.com',
         '',
@@ -764,7 +829,8 @@ function getAuthenticatedUser(PDO $pdo): ?array
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id, name, company, client_code, cif, address, phone, email, role, client_type, is_active,
+        'SELECT id, name, company, client_code, cif, address, street, postal_code, city, province, country,
+                phone, email, role, client_type, is_active,
                 email_notifications, session_timeout, theme, password_set, privacy_accepted_at, created_at
          FROM users WHERE id = ?'
     );
@@ -1105,7 +1171,7 @@ try {
             $name = cleanText($body['name'] ?? $user['name'], 140);
             // El cliente NO puede modificar su propio CIF/DNI (dato fiscal único e inmutable)
             $cif = ($user['role'] === 'cliente') ? (string) $user['cif'] : normalizeCifDni($body['cif'] ?? $user['cif']);
-            $address = cleanText($body['address'] ?? $user['address'], 240);
+            $addr = parseAddressFields($body);
             $phone = cleanText($body['phone'] ?? '', 30);
             $email = strtolower(cleanText($body['email'] ?? $user['email'], 160));
             $emailNotif = !empty($body['email_notifications']) ? 1 : 0;
@@ -1121,9 +1187,6 @@ try {
             }
             if ($user['role'] !== 'cliente' && !isValidSpanishCifDni($cif)) {
                 respond(['ok' => false, 'error' => 'Introduce un CIF, DNI o NIE español válido (ej. 12345678A o B12345678).'], 422);
-            }
-            if (mb_strlen($address) < 5) {
-                respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 respond(['ok' => false, 'error' => 'Introduce un correo electrónico válido.'], 422);
@@ -1141,11 +1204,11 @@ try {
                 if (strlen($newPass) < 6) {
                     respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
                 }
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ?, password_hash = ?, password_set = 1 WHERE id = ?')
-                    ->execute([$name, $cif, $address, $phone, $email, $emailNotif, $sessionTimeout, $theme, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ?, password_hash = ?, password_set = 1 WHERE id = ?')
+                    ->execute([$name, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $emailNotif, $sessionTimeout, $theme, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
             } else {
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ? WHERE id = ?')
-                    ->execute([$name, $cif, $address, $phone, $email, $emailNotif, $sessionTimeout, $theme, (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ? WHERE id = ?')
+                    ->execute([$name, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $emailNotif, $sessionTimeout, $theme, (int) $user['id']]);
             }
 
             if ($email !== strtolower((string) $user['email'])) {
@@ -1665,7 +1728,8 @@ try {
         case 'admin_list_clients':
             requireStaff($pdo);
             $stmt = $pdo->query("
-                SELECT u.id, u.name, u.client_code, u.cif, u.address, u.phone, u.email, u.client_type, u.is_active,
+                SELECT u.id, u.name, u.client_code, u.cif, u.address, u.street, u.postal_code, u.city, u.province, u.country,
+                       u.phone, u.email, u.client_type, u.is_active,
                        u.email_notifications, u.password_set, u.privacy_accepted_at, u.created_at,
                        COUNT(d.id) AS doc_count
                 FROM users u
@@ -1685,7 +1749,7 @@ try {
             $name = cleanText($body['name'] ?? '', 140);
             $clientCode = cleanText($body['client_code'] ?? '', 30);
             $cif = normalizeCifDni($body['cif'] ?? '');
-            $address = cleanText($body['address'] ?? '', 240);
+            $addr = parseAddressFields($body);
             $phone = cleanText($body['phone'] ?? '', 30);
             $email = strtolower(cleanText($body['email'] ?? '', 160));
             $clientType = cleanText($body['client_type'] ?? 'Profesional', 30);
@@ -1698,9 +1762,6 @@ try {
             }
             if (!isValidSpanishCifDni($cif)) {
                 respond(['ok' => false, 'error' => 'Introduce un CIF, DNI o NIE español válido (ej. 75741452Z o B72232101).'], 422);
-            }
-            if (mb_strlen($address) < 5) {
-                respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 respond(['ok' => false, 'error' => 'El correo electrónico es obligatorio y debe ser válido.'], 422);
@@ -1719,9 +1780,9 @@ try {
             }
 
             $pdo->prepare('
-                INSERT INTO users (name, company, client_code, cif, address, phone, email, client_type, password_hash, role, email_notifications, password_set)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
-            ')->execute([$name, $name, $clientCode, $cif, $address, $phone, $email, $clientType]);
+                INSERT INTO users (name, company, client_code, cif, address, street, postal_code, city, province, country, phone, email, client_type, password_hash, role, email_notifications, password_set)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
+            ')->execute([$name, $name, $clientCode, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $clientType]);
             $newClientId = (int) $pdo->lastInsertId();
 
             logActivity($pdo, $staffActor, 'Cliente creado', "{$name} ({$cif} · {$email})");
@@ -1737,7 +1798,7 @@ try {
             $name = cleanText($body['name'] ?? '', 140);
             $clientCode = cleanText($body['client_code'] ?? '', 30);
             $cif = normalizeCifDni($body['cif'] ?? '');
-            $address = cleanText($body['address'] ?? '', 240);
+            $addr = parseAddressFields($body);
             $phone = cleanText($body['phone'] ?? '', 30);
             $email = strtolower(cleanText($body['email'] ?? '', 160));
             $clientType = cleanText($body['client_type'] ?? 'Profesional', 30);
@@ -1753,9 +1814,6 @@ try {
             }
             if (!isValidSpanishCifDni($cif)) {
                 respond(['ok' => false, 'error' => 'Introduce un CIF, DNI o NIE español válido (sin espacios, ej. 75741452Z o B72232101).'], 422);
-            }
-            if (mb_strlen($address) < 5) {
-                respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 respond(['ok' => false, 'error' => 'El correo electrónico es obligatorio y debe ser válido.'], 422);
@@ -1773,8 +1831,8 @@ try {
                 respond(['ok' => false, 'error' => "Ya existe otro cliente con el CIF/DNI {$cif} ({$dupCifRow['name']}). No se permiten duplicados."], 409);
             }
 
-            $pdo->prepare("UPDATE users SET name = ?, client_code = ?, cif = ?, address = ?, phone = ?, email = ?, client_type = ? WHERE id = ? AND role = 'cliente'")
-                ->execute([$name, $clientCode, $cif, $address, $phone, $email, $clientType, $cid]);
+            $pdo->prepare("UPDATE users SET name = ?, client_code = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, client_type = ? WHERE id = ? AND role = 'cliente'")
+                ->execute([$name, $clientCode, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $clientType, $cid]);
             respond(['ok' => true, 'message' => 'Datos del cliente actualizados correctamente.']);
 
         case 'admin_toggle_client':
@@ -1880,7 +1938,7 @@ try {
                 $cName = cleanText($_POST['new_client_name'] ?? '', 140);
                 $cCode = cleanText($_POST['new_client_code'] ?? '', 30);
                 $cCif = normalizeCifDni($_POST['new_client_cif'] ?? '');
-                $cAddress = cleanText($_POST['new_client_address'] ?? '', 240);
+                $cAddr = parseAddressFields($_POST, 'new_client_');
                 $cPhone = cleanText($_POST['new_client_phone'] ?? '', 30);
                 $cEmail = strtolower(cleanText($_POST['new_client_email'] ?? '', 160));
                 $cType = cleanText($_POST['new_client_type'] ?? 'Profesional', 30);
@@ -1893,9 +1951,6 @@ try {
                 }
                 if (!isValidSpanishCifDni($cCif)) {
                     respond(['ok' => false, 'error' => 'El CIF, DNI o NIE no tiene un formato válido (ej. 75741452Z o B72232101).'], 422);
-                }
-                if (mb_strlen($cAddress) < 5) {
-                    respond(['ok' => false, 'error' => 'El domicilio del cliente es obligatorio.'], 422);
                 }
                 if (!filter_var($cEmail, FILTER_VALIDATE_EMAIL)) {
                     respond(['ok' => false, 'error' => 'El correo electrónico del cliente es obligatorio y debe ser válido.'], 422);
@@ -1922,9 +1977,9 @@ try {
                 }
 
                 $pdo->prepare('
-                    INSERT INTO users (name, company, client_code, cif, address, phone, email, client_type, password_hash, role, email_notifications, password_set)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
-                ')->execute([$cName, $cName, $cCode, $cCif, $cAddress, $cPhone, $cEmail, $cType]);
+                    INSERT INTO users (name, company, client_code, cif, address, street, postal_code, city, province, country, phone, email, client_type, password_hash, role, email_notifications, password_set)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
+                ')->execute([$cName, $cName, $cCode, $cCif, $cAddr['address'], $cAddr['street'], $cAddr['postal_code'], $cAddr['city'], $cAddr['province'], $cAddr['country'], $cPhone, $cEmail, $cType]);
                 $clientId = (int) $pdo->lastInsertId();
                 $clientCreatedNow = true;
                 $cStmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
