@@ -1,1 +1,1 @@
-feat: añadir popup independiente de Cambiar contraseña con validaciones y botones Cancelar y Cambiar
+fix: impedir completamente el scroll del fondo en macOS y movil al llegar al final de un modal

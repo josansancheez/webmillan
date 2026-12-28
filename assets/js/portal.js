@@ -296,12 +296,38 @@
     'profile-modal', 'change-password-modal', 'delete-modal',
   ];
 
+  let lockedScrollY = 0;
+  let isScrollLocked = false;
+
   function syncBodyScrollLock() {
     const anyOpen = ALL_MODAL_IDS.some((mid) => {
       const m = document.getElementById(mid);
       return m && !m.classList.contains('hidden');
     });
-    document.body.style.overflow = anyOpen ? 'hidden' : '';
+
+    if (anyOpen && !isScrollLocked) {
+      lockedScrollY = window.scrollY || window.pageYOffset || 0;
+      isScrollLocked = true;
+      document.documentElement.style.overflow = 'hidden';
+      document.documentElement.style.overscrollBehavior = 'none';
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${lockedScrollY}px`;
+      document.body.style.left = '0';
+      document.body.style.right = '0';
+      document.body.style.width = '100%';
+      document.body.style.overflow = 'hidden';
+    } else if (!anyOpen && isScrollLocked) {
+      isScrollLocked = false;
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.overscrollBehavior = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+      document.body.style.overflow = '';
+      window.scrollTo(0, lockedScrollY);
+    }
   }
 
   function openModal(id) {
