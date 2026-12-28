@@ -2363,7 +2363,24 @@ try {
             }
 
             logActivity($pdo, $staffActor, 'Consulta respondida', "Documento {$inq['doc_number']} ({$inq['client_name']})");
-            respond(['ok' => true, 'message' => 'Respuesta enviada y cliente notificado.']);
+            respond(['ok' => true, 'message' => 'Respuesta guardada y cliente notificado.']);
+
+        case 'admin_delete_inquiry':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $staffActor = requireStaff($pdo);
+            $body = getJsonBody();
+            $id = (int) ($body['id'] ?? 0);
+            $iStmt = $pdo->prepare('SELECT i.id, d.doc_number, u.name AS client_name FROM document_inquiries i JOIN documents d ON d.id = i.document_id JOIN users u ON u.id = i.user_id WHERE i.id = ?');
+            $iStmt->execute([$id]);
+            $inq = $iStmt->fetch();
+            if (!$inq) {
+                respond(['ok' => false, 'error' => 'Consulta no encontrada.'], 404);
+            }
+            $pdo->prepare('DELETE FROM document_inquiries WHERE id = ?')->execute([$id]);
+            logActivity($pdo, $staffActor, 'Consulta eliminada', "Documento {$inq['doc_number']} ({$inq['client_name']})");
+            respond(['ok' => true, 'message' => 'Consulta eliminada correctamente.']);
 
         case 'admin_activity_logs':
             requireAdmin($pdo);

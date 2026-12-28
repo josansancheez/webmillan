@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228222109" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228222109" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228222109" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228222109" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228222324" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228222324" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228222324" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228222324" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228222109" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228222324" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -714,9 +714,18 @@
 
       <!-- PANEL ADMIN: CONSULTAS DE CLIENTES -->
       <div id="panel-inquiries" class="hidden bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB]">
-          <h2 class="text-base font-extrabold text-[#18181B]">Consultas sobre Documentos</h2>
-          <p class="text-xs text-[#52525B]">Mensajes enviados por los clientes desde sus facturas, presupuestos o albaranes.</p>
+        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-[#18181B]">Consultas sobre Documentos</h2>
+              <p class="text-xs text-[#52525B]">Mensajes enviados por los clientes desde sus facturas, presupuestos o albaranes.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5" id="admin-inquiry-filter-pills">
+              <button type="button" data-inq-filter="all" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#111111] text-white cursor-pointer">Todas</button>
+              <button type="button" data-inq-filter="pending" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#EDEDEF] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Sin responder</button>
+              <button type="button" data-inq-filter="answered" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#EDEDEF] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Respondidas</button>
+            </div>
+          </div>
         </div>
         <div id="admin-inquiries-list" class="divide-y divide-[#F3F4F6]"></div>
       </div>
@@ -1550,10 +1559,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261228222109"></script>
+  <script src="assets/js/geo-data.js?v=20261228222324"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261228222109"></script>
-  <script src="assets/js/portal.js?v=20261228222109"></script>
+  <script src="assets/js/main.js?v=20261228222324"></script>
+  <script src="assets/js/portal.js?v=20261228222324"></script>
 </body>
 </html>

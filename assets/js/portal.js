@@ -27,6 +27,10 @@
     viewingDoc: null,
     deferredPwaPrompt: null,
     batchItems: [],
+    inquiries: [],
+    inquiryFilter: 'all',
+    editingInquiryId: null,
+    deletingInquiryId: null,
     staffPage: 1,
     staffPageSize: 25,
     selectedDocIds: new Set(),
@@ -217,6 +221,18 @@
     if (!dateStr) return '—';
     const p = String(dateStr).split('-');
     return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dateStr;
+  }
+
+  function formatDateTimeEs(dtStr) {
+    if (!dtStr) return '—';
+    const m = String(dtStr).match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+    if (!m) return dtStr;
+    const monthsShort = ['', 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const day = parseInt(m[3], 10);
+    const mon = monthsShort[parseInt(m[2], 10)] || m[2];
+    const yr = m[1];
+    const timePart = m[4] ? ` · ${m[4]}:${m[5]}` : '';
+    return `${day} ${mon} ${yr}${timePart}`;
   }
 
   function monthYearLabel(dateStr) {
@@ -1173,10 +1189,15 @@
     el.innerHTML = list
       .map((i) => `
         <div class="p-5 space-y-2.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#111111] text-white">${escapeHtml(i.doc_number)}</span>
-            <span class="text-xs font-bold text-[#52525B]">${escapeHtml(i.doc_title)}</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${i.status === 'Respondida' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">${escapeHtml(i.status)}</span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#111111] text-white">${escapeHtml(i.doc_number)}</span>
+              <span class="text-xs font-bold text-[#52525B]">${escapeHtml(i.doc_title)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${i.status === 'Respondida' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">${escapeHtml(i.status)}</span>
+            </div>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#F4F4F5] text-[11px] font-bold text-[#3F3F46]">
+              Enviado: ${escapeHtml(formatDateTimeEs(i.created_at))}
+            </span>
           </div>
           <p class="text-sm text-[#18181B]"><strong>Tu mensaje:</strong> ${escapeHtml(i.message)}</p>
           ${i.admin_reply ? `
@@ -1271,40 +1292,96 @@
     renderAdminClientsTable();
   }
 
+  function renderAdminInquiriesList() {
+    const list = state.inquiries || [];
+    const el = document.getElementById('admin-inquiries-list');
+
+    const pendingCount = list.filter((i) => i.status !== 'Respondida').length;
+    const answeredCount = list.filter((i) => i.status === 'Respondida').length;
+
+    document.querySelectorAll('#admin-inquiry-filter-pills button[data-inq-filter]').forEach((btn) => {
+      const f = btn.getAttribute('data-inq-filter');
+      const active = f === state.inquiryFilter;
+      btn.className = active
+        ? 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#111111] text-white cursor-pointer'
+        : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#EDEDEF] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer';
+      if (f === 'all') btn.textContent = `Todas (${list.length})`;
+      if (f === 'pending') btn.textContent = `Sin responder (${pendingCount})`;
+      if (f === 'answered') btn.textContent = `Respondidas (${answeredCount})`;
+    });
+
+    const filtered = list.filter((i) => {
+      if (state.inquiryFilter === 'pending') return i.status !== 'Respondida';
+      if (state.inquiryFilter === 'answered') return i.status === 'Respondida';
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      el.innerHTML = `<div class="p-8 text-center text-sm text-[#71717A]">${
+        state.inquiryFilter === 'pending'
+          ? 'No hay consultas sin responder.'
+          : (state.inquiryFilter === 'answered' ? 'No hay consultas respondidas todavía.' : 'No hay consultas de clientes todavía.')
+      }</div>`;
+      return;
+    }
+
+    el.innerHTML = filtered
+      .map((i) => {
+        const isEditing = Number(state.editingInquiryId) === Number(i.id);
+        const isAnswered = i.status === 'Respondida';
+        return `
+          <div class="p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#111111] text-white">${escapeHtml(i.doc_number)}</span>
+                <span class="text-xs font-bold text-[#18181B]">${escapeHtml(i.client_name)} (${escapeHtml(i.client_email)})</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${isAnswered ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">${isAnswered ? 'Respondida' : 'Sin responder'}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F4F4F5] border border-[#E5E7EB] text-[11px] font-extrabold text-[#18181B]">
+                  📅 ${escapeHtml(formatDateTimeEs(i.created_at))}
+                </span>
+                <button type="button" data-delete-inquiry="${i.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">
+                  Borrar
+                </button>
+              </div>
+            </div>
+
+            <p class="text-sm font-medium text-[#18181B]">${escapeHtml(i.message)}</p>
+            <p class="text-xs text-[#71717A]">Documento: <strong class="text-[#3F3F46]">${escapeHtml(i.doc_title)}</strong></p>
+
+            ${(isAnswered && !isEditing) ? `
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs sm:text-sm text-emerald-950">
+                  <p><strong>Respuesta enviada:</strong> ${escapeHtml(i.admin_reply || 'Marcada como respondida')}</p>
+                  ${i.replied_at ? `<p class="text-[11px] text-emerald-800 mt-0.5">Respondida el ${escapeHtml(formatDateTimeEs(i.replied_at))}</p>` : ''}
+                </div>
+                <button type="button" data-edit-inquiry="${i.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-900 bg-white hover:bg-emerald-100 border border-emerald-300 shrink-0 cursor-pointer">
+                  Editar respuesta
+                </button>
+              </div>
+            ` : `
+              <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                <input type="text" data-reply-input="${i.id}" value="${escapeHtml(isEditing ? (i.admin_reply || '') : '')}" placeholder="Escribe la respuesta para el cliente (le llegará notificación)..." class="flex-1 px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-xs sm:text-sm" />
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${isEditing ? `<button type="button" data-cancel-edit-inquiry="${i.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>` : ''}
+                  <button type="button" data-resolve-inquiry="${i.id}" class="px-4 py-2 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">
+                    ${isEditing ? 'Guardar respuesta' : 'Responder y notificar'}
+                  </button>
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   async function loadAdminInquiries() {
     const res = await api('admin_list_inquiries');
     if (!res.ok) return;
-    const list = res.inquiries || [];
-    const el = document.getElementById('admin-inquiries-list');
-    if (list.length === 0) {
-      el.innerHTML = '<div class="p-8 text-center text-sm text-[#71717A]">No hay consultas de clientes todavía.</div>';
-      return;
-    }
-    el.innerHTML = list
-      .map((i) => `
-        <div class="p-5 space-y-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#111111] text-white">${escapeHtml(i.doc_number)}</span>
-            <span class="text-xs font-bold text-[#18181B]">${escapeHtml(i.client_name)} (${escapeHtml(i.client_email)})</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${i.status === 'Respondida' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">${escapeHtml(i.status)}</span>
-          </div>
-          <p class="text-sm text-[#18181B]">${escapeHtml(i.message)}</p>
-          <p class="text-[11px] text-[#71717A]">Documento: ${escapeHtml(i.doc_title)} · ${escapeHtml(i.created_at)}</p>
-          ${i.admin_reply ? `
-            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-950">
-              <strong>Respuesta enviada:</strong> ${escapeHtml(i.admin_reply)}
-            </div>
-          ` : `
-            <div class="flex flex-col sm:flex-row gap-2 pt-1">
-              <input type="text" data-reply-input="${i.id}" placeholder="Escribe la respuesta para el cliente (le llegará notificación)..." class="flex-1 px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-xs sm:text-sm" />
-              <button type="button" data-resolve-inquiry="${i.id}" class="px-4 py-2 rounded-xl text-xs font-extrabold btn-primary-green shrink-0 cursor-pointer">
-                Responder y notificar
-              </button>
-            </div>
-          `}
-        </div>
-      `)
-      .join('');
+    state.inquiries = res.inquiries || [];
+    renderAdminInquiriesList();
   }
 
   function openAdminDocModal(docId = null) {
@@ -1871,6 +1948,7 @@
       btn.addEventListener('click', () => {
         const f = btn.getAttribute('data-exec-filter');
         if (f === 'open_inquiries') {
+          state.inquiryFilter = 'pending';
           switchAdminTab('inquiries');
         } else if (f === 'pending_clients') {
           switchAdminTab('clients');
@@ -2395,6 +2473,15 @@
 
     document.getElementById('btn-confirm-delete').addEventListener('click', (e) => {
       withActionLock('confirm_delete', e.currentTarget, async () => {
+        if (state.deletingInquiryId) {
+          const inqId = state.deletingInquiryId;
+          state.deletingInquiryId = null;
+          const res = await api('admin_delete_inquiry', { method: 'POST', body: { id: inqId } });
+          closeModal('delete-modal');
+          showToast(res.ok ? res.message : (res.error || 'Error al eliminar consulta.'), res.ok ? 'success' : 'error');
+          if (res.ok) await Promise.all([loadAdminInquiries(), loadDocuments()]);
+          return;
+        }
         if (state.deletingClientId) {
           const cid = state.deletingClientId;
           state.deletingClientId = null;
@@ -2417,7 +2504,38 @@
       });
     });
 
+    // Filtros y acciones (responder, editar respuesta, borrar) en Consultas de Clientes
+    document.getElementById('admin-inquiry-filter-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-inq-filter]');
+      if (!btn) return;
+      state.inquiryFilter = btn.getAttribute('data-inq-filter');
+      renderAdminInquiriesList();
+    });
+
     document.getElementById('admin-inquiries-list').addEventListener('click', (e) => {
+      const editBtn = e.target.closest('button[data-edit-inquiry]');
+      if (editBtn) {
+        state.editingInquiryId = Number(editBtn.getAttribute('data-edit-inquiry'));
+        renderAdminInquiriesList();
+        return;
+      }
+      const cancelBtn = e.target.closest('button[data-cancel-edit-inquiry]');
+      if (cancelBtn) {
+        state.editingInquiryId = null;
+        renderAdminInquiriesList();
+        return;
+      }
+      const delBtn = e.target.closest('button[data-delete-inquiry]');
+      if (delBtn) {
+        const inqId = Number(delBtn.getAttribute('data-delete-inquiry'));
+        state.deletingDocId = null;
+        state.deletingClientId = null;
+        state.deletingInquiryId = inqId;
+        document.getElementById('delete-modal-desc').textContent =
+          '¿Seguro que quieres borrar este mensaje de consulta y su respuesta? Esta acción no se puede deshacer.';
+        openModal('delete-modal');
+        return;
+      }
       const btn = e.target.closest('button[data-resolve-inquiry]');
       if (!btn) return;
       const inqId = Number(btn.getAttribute('data-resolve-inquiry'));
@@ -2426,6 +2544,7 @@
         const reply = input ? input.value.trim() : '';
         const res = await api('admin_resolve_inquiry', { method: 'POST', body: { id: inqId, reply } });
         if (res.ok) {
+          state.editingInquiryId = null;
           showToast(res.message);
           await Promise.all([loadAdminInquiries(), loadDocuments()]);
         }

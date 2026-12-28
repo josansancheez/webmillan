@@ -1,1 +1,1 @@
-fix: añadir router local scripts/dev-router.php para soportar URLs limpias (/portal-clientes) al recargar en desarrollo
+Mejorar consultas del portal: filtros sin responder, fecha clara, editar respuesta y borrar mensaje
