@@ -1,1 +1,1 @@
-fix: corregir HTTP 500 al duplicar doc_number en edicion, actualizar cache-busting de portal.js/geo-data.js y normalizar nombres INE
+feat: añadir proteccion anti-doble-clic (withActionLock) en todos los botones y formularios del Portal de Clientes
