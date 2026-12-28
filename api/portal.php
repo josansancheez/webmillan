@@ -2161,10 +2161,28 @@ try {
                 $docType = $existing['doc_type'];
             }
             $docNumber = cleanText($_POST['doc_number'] ?? $existing['doc_number'], 60);
+            if ($docNumber === '') {
+                respond(['ok' => false, 'error' => 'El número de documento es obligatorio.'], 422);
+            }
+            $dupDoc = $pdo->prepare('SELECT id FROM documents WHERE doc_number = ? AND id != ?');
+            $dupDoc->execute([$docNumber, $id]);
+            if ($dupDoc->fetch()) {
+                respond(['ok' => false, 'error' => "Ya existe otro documento con el número {$docNumber}."], 409);
+            }
+
             $title = cleanText($_POST['title'] ?? $existing['title'], 180);
             $docDate = cleanText($_POST['doc_date'] ?? $existing['doc_date'], 20);
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $docDate)) {
+                $docDate = $existing['doc_date'];
+            }
             $sede = cleanText($_POST['sede'] ?? $existing['sede'], 60);
+            if (!in_array($sede, DOC_SEDES, true)) {
+                $sede = $existing['sede'];
+            }
             $status = cleanText($_POST['status'] ?? $existing['status'], 40);
+            if (!in_array($status, DOC_STATUSES, true)) {
+                $status = $existing['status'];
+            }
             $rawAmount = str_replace(',', '.', (string) ($_POST['amount'] ?? $existing['amount']));
             $amount = is_numeric($rawAmount) ? max(0.0, round((float) $rawAmount, 2)) : (float) $existing['amount'];
             $notes = cleanText($_POST['notes'] ?? $existing['notes'], 1200);

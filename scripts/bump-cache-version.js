@@ -91,6 +91,14 @@ for (const file of htmlFiles) {
     /src="assets\/js\/main\.js(?:\?v=[^"]*)?"/g,
     `src="assets/js/main.js?v=${version}"`
   );
+  html = html.replace(
+    /src="assets\/js\/portal\.js(?:\?v=[^"]*)?"/g,
+    `src="assets/js/portal.js?v=${version}"`
+  );
+  html = html.replace(
+    /src="assets\/js\/geo-data\.js(?:\?v=[^"]*)?"/g,
+    `src="assets/js/geo-data.js?v=${version}"`
+  );
 
   // Asegurar enlaces completos de favicon (ICO + PNG + Apple Touch Icon) con anti-caché ?v=...
   html = html.replace(

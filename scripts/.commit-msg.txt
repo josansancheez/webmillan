@@ -1,1 +1,1 @@
-feat: incluir el catalogo oficial completo de los 8.125 municipios de España (371 en Burgos, 45 en Cadiz, etc.) en geo-data.js
+fix: corregir HTTP 500 al duplicar doc_number en edicion, actualizar cache-busting de portal.js/geo-data.js y normalizar nombres INE
