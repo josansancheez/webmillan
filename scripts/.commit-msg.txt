@@ -1,1 +1,1 @@
-fix: impedir completamente el scroll del fondo en macOS y movil al llegar al final de un modal
+feat: incluir el catalogo oficial completo de los 8.125 municipios de España (371 en Burgos, 45 en Cadiz, etc.) en geo-data.js
