@@ -293,7 +293,7 @@
   const ALL_MODAL_IDS = [
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'batch-upload-modal',
     'zip-modal', 'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal',
-    'profile-modal', 'delete-modal',
+    'profile-modal', 'change-password-modal', 'delete-modal',
   ];
 
   function syncBodyScrollLock() {
@@ -1974,9 +1974,57 @@
       document.getElementById('prof-email-notif').checked = !!state.user.email_notifications;
       document.getElementById('prof-session-timeout').value = state.user.session_timeout || '1w';
       document.getElementById('prof-theme').value = state.user.theme || 'light';
-      document.getElementById('prof-password').value = '';
       document.getElementById('profile-error').classList.add('hidden');
       openModal('profile-modal');
+    });
+
+    // Popup independiente: Cambiar contraseña con validaciones
+    document.getElementById('btn-open-change-password').addEventListener('click', () => {
+      document.getElementById('change-password-form').reset();
+      document.getElementById('change-password-error').classList.add('hidden');
+      openModal('change-password-modal');
+      document.getElementById('chg-current-pass').focus();
+    });
+    document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('change-password-error');
+      err.classList.add('hidden');
+      const current_password = document.getElementById('chg-current-pass').value;
+      const new_password = document.getElementById('chg-new-pass').value;
+      const confirm_password = document.getElementById('chg-confirm-pass').value;
+
+      if (!current_password) {
+        err.textContent = 'Introduce tu contraseña actual.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (new_password.length < 6) {
+        err.textContent = 'La nueva contraseña debe tener al menos 6 caracteres.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (new_password !== confirm_password) {
+        err.textContent = 'La nueva contraseña y su confirmación no coinciden.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (new_password === current_password) {
+        err.textContent = 'La nueva contraseña debe ser distinta a la actual.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      const res = await api('change_password', {
+        method: 'POST',
+        body: { current_password, new_password, confirm_password },
+      });
+      if (!res.ok) {
+        err.textContent = res.error || 'No se pudo cambiar la contraseña.';
+        err.classList.remove('hidden');
+        return;
+      }
+      closeModal('change-password-modal');
+      showToast(res.message || 'Contraseña cambiada correctamente.');
     });
     document.getElementById('profile-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1997,7 +2045,6 @@
           email_notifications: document.getElementById('prof-email-notif').checked,
           session_timeout: document.getElementById('prof-session-timeout').value,
           theme: document.getElementById('prof-theme').value,
-          new_password: document.getElementById('prof-password').value,
         },
       });
       if (!res.ok) {
@@ -2310,7 +2357,12 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
+        const chg = document.getElementById('change-password-modal');
+        if (chg && !chg.classList.contains('hidden')) {
+          closeModal('change-password-modal');
+          return;
+        }
+        ALL_MODAL_IDS.forEach(closeModal);
       }
     });
   }

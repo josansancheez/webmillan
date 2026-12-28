@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228215637" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228215637" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228215637" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228215637" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228215926" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228215926" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228215926" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228215926" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228215637" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228215926" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -1326,9 +1326,14 @@
           </div>
         </div>
 
-        <div>
-          <label for="prof-password" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Cambiar contraseña</label>
-          <input id="prof-password" type="password" minlength="6" placeholder="Déjalo vacío para mantener la actual" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+        <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="block text-xs font-extrabold uppercase text-[#3F3F46]">Seguridad de la cuenta</span>
+            <span class="block text-[11px] text-[#71717A] mt-0.5">Actualiza tu contraseña de acceso de forma segura.</span>
+          </div>
+          <button id="btn-open-change-password" type="button" class="px-4 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB] transition-colors cursor-pointer">
+            Cambiar contraseña
+          </button>
         </div>
 
         <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
@@ -1336,6 +1341,52 @@
           <div class="flex items-center gap-2.5">
             <button type="button" data-close-modal="profile-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
             <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Guardar Preferencias</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CAMBIAR CONTRASEÑA (POPUP INDEPENDIENTE CON VALIDACIONES) -->
+  <div id="change-password-modal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="change-password-title">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <div>
+          <h3 id="change-password-title" class="text-base font-extrabold">Cambiar contraseña</h3>
+          <p class="text-xs text-gray-300">Introduce tu contraseña actual y elige una nueva</p>
+        </div>
+        <button type="button" data-close-modal="change-password-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="change-password-form" class="p-6 space-y-4" novalidate>
+        <div id="change-password-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+        <div>
+          <label for="chg-current-pass" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Contraseña actual <span class="text-red-600">*</span></label>
+          <div class="relative">
+            <input id="chg-current-pass" type="password" required autocomplete="current-password" placeholder="Introduce tu contraseña actual" class="w-full px-3.5 py-2.5 pr-14 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+            <button type="button" data-toggle-password="chg-current-pass" class="absolute inset-y-0 right-0 px-3 text-xs font-bold text-[#52525B] hover:text-[#111111] cursor-pointer">Ver</button>
+          </div>
+        </div>
+        <div>
+          <label for="chg-new-pass" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Nueva contraseña (mín. 6 caracteres) <span class="text-red-600">*</span></label>
+          <div class="relative">
+            <input id="chg-new-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Escribe tu nueva contraseña" class="w-full px-3.5 py-2.5 pr-14 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+            <button type="button" data-toggle-password="chg-new-pass" class="absolute inset-y-0 right-0 px-3 text-xs font-bold text-[#52525B] hover:text-[#111111] cursor-pointer">Ver</button>
+          </div>
+        </div>
+        <div>
+          <label for="chg-confirm-pass" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Repetir nueva contraseña <span class="text-red-600">*</span></label>
+          <div class="relative">
+            <input id="chg-confirm-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Repite la nueva contraseña" class="w-full px-3.5 py-2.5 pr-14 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+            <button type="button" data-toggle-password="chg-confirm-pass" class="absolute inset-y-0 right-0 px-3 text-xs font-bold text-[#52525B] hover:text-[#111111] cursor-pointer">Ver</button>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
+          <p class="text-[11px] text-[#71717A]"><span class="text-red-600 font-extrabold">*</span> Obligatorio</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" data-close-modal="change-password-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Cambiar</button>
           </div>
         </div>
       </form>
@@ -1502,7 +1553,7 @@
   <script src="assets/js/geo-data.js?v=20261228213415"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261228215637"></script>
+  <script src="assets/js/main.js?v=20261228215926"></script>
   <script src="assets/js/portal.js?v=20261228010939"></script>
 </body>
 </html>

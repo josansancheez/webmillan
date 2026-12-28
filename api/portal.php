@@ -1218,6 +1218,43 @@ try {
             applySessionCookiePolicy($sessionTimeout);
             respond(['ok' => true, 'user' => getAuthenticatedUser($pdo), 'message' => 'Configuración del perfil actualizada.']);
 
+        case 'change_password':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $user = requireAuth($pdo);
+            $body = getJsonBody();
+            $currentPass = (string) ($body['current_password'] ?? '');
+            $newPass     = (string) ($body['new_password'] ?? '');
+            $confirmPass = (string) ($body['confirm_password'] ?? '');
+
+            if ($currentPass === '') {
+                respond(['ok' => false, 'error' => 'Introduce tu contraseña actual.'], 422);
+            }
+            if (strlen($newPass) < 6) {
+                respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
+            }
+            if ($newPass !== $confirmPass) {
+                respond(['ok' => false, 'error' => 'La nueva contraseña y su confirmación no coinciden.'], 422);
+            }
+            if ($newPass === $currentPass) {
+                respond(['ok' => false, 'error' => 'La nueva contraseña debe ser diferente a la actual.'], 422);
+            }
+
+            $uRow = $pdo->prepare('SELECT password_hash FROM users WHERE id = ?');
+            $uRow->execute([(int) $user['id']]);
+            $hash = (string) $uRow->fetchColumn();
+
+            if ($hash === '' || !password_verify($currentPass, $hash)) {
+                respond(['ok' => false, 'error' => 'La contraseña actual no es correcta.'], 422);
+            }
+
+            $pdo->prepare('UPDATE users SET password_hash = ?, password_set = 1 WHERE id = ?')
+                ->execute([password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
+
+            logActivity($pdo, $user, 'Cambio de contraseña', 'Contraseña actualizada desde Configuración del perfil');
+            respond(['ok' => true, 'message' => 'Contraseña cambiada correctamente.']);
+
         case 'list_documents':
             $user = requireAuth($pdo);
             $isStaff = isStaffRole($user['role']);

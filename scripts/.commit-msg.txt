@@ -1,1 +1,1 @@
-fix: bloquear scroll del fondo y habilitar scroll interno en modales de Configuracion del perfil y Cliente
+feat: añadir popup independiente de Cambiar contraseña con validaciones y botones Cancelar y Cambiar
