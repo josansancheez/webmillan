@@ -1,1 +1,1 @@
-feat: rediseñar panel de Administrador y Empleado como Backoffice con tabla densa, estado rapido inline, acciones masivas y paginacion
+feat: validar unicidad estricta y formato de CIF/DNI y correo electronico para impedir clientes duplicados

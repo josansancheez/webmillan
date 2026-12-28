@@ -120,6 +120,18 @@ function cleanText(mixed $value, int $maxLen = 255): string
     return substr($str, 0, $maxLen);
 }
 
+function normalizeCifDni(mixed $value): string
+{
+    $raw = strtoupper(trim((string) ($value ?? '')));
+    return preg_replace('/[\s.-]+/', '', $raw) ?? '';
+}
+
+function isValidSpanishCifDni(string $id): bool
+{
+    // DNI (8 dígitos + letra), NIE (X/Y/Z + 7 dígitos + letra) o CIF (letra + 7 dígitos + control)
+    return (bool) preg_match('/^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])$/', $id);
+}
+
 function pdfStorageDir(): string
 {
     $dir = dirname(__DIR__) . '/data/pdfs';
@@ -416,6 +428,9 @@ function initSchemaAndSeed(PDO $pdo): void
             $pdo->exec($sql);
         }
     }
+
+    // Garantizar a nivel de base de datos que no existan dos clientes con el mismo CIF/DNI
+    $pdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_client_cif_unique ON users(cif) WHERE cif != '' AND role = 'cliente';");
 
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS password_tokens (
@@ -1088,7 +1103,7 @@ try {
             $body = getJsonBody();
 
             $name = cleanText($body['name'] ?? $user['name'], 140);
-            $cif = strtoupper(cleanText($body['cif'] ?? $user['cif'], 30));
+            $cif = normalizeCifDni($body['cif'] ?? $user['cif']);
             $address = cleanText($body['address'] ?? $user['address'], 240);
             $phone = cleanText($body['phone'] ?? '', 30);
             $emailNotif = !empty($body['email_notifications']) ? 1 : 0;
@@ -1102,11 +1117,18 @@ try {
             if (mb_strlen($name) < 2) {
                 respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos es obligatoria.'], 422);
             }
-            if (mb_strlen($cif) < 5) {
-                respond(['ok' => false, 'error' => 'El CIF o DNI es obligatorio.'], 422);
+            if (!isValidSpanishCifDni($cif)) {
+                respond(['ok' => false, 'error' => 'Introduce un CIF, DNI o NIE español válido (ej. 12345678A o B12345678).'], 422);
             }
             if (mb_strlen($address) < 5) {
                 respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
+            }
+            if ($user['role'] === 'cliente') {
+                $dupCif = $pdo->prepare("SELECT id, name FROM users WHERE cif = ? AND id != ? AND role = 'cliente'");
+                $dupCif->execute([$cif, (int) $user['id']]);
+                if ($dupCif->fetch()) {
+                    respond(['ok' => false, 'error' => "El CIF/DNI {$cif} ya está registrado en otra cuenta de cliente."], 409);
+                }
             }
 
             if ($newPass !== '') {
@@ -1653,7 +1675,7 @@ try {
             $cid = (int) ($body['id'] ?? 0);
             $name = cleanText($body['name'] ?? '', 140);
             $clientCode = cleanText($body['client_code'] ?? '', 30);
-            $cif = strtoupper(cleanText($body['cif'] ?? '', 30));
+            $cif = normalizeCifDni($body['cif'] ?? '');
             $address = cleanText($body['address'] ?? '', 240);
             $phone = cleanText($body['phone'] ?? '', 30);
             $email = strtolower(cleanText($body['email'] ?? '', 160));
@@ -1668,8 +1690,8 @@ try {
             if (mb_strlen($name) < 2) {
                 respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos es obligatoria.'], 422);
             }
-            if (mb_strlen($cif) < 5) {
-                respond(['ok' => false, 'error' => 'El CIF o DNI es obligatorio.'], 422);
+            if (!isValidSpanishCifDni($cif)) {
+                respond(['ok' => false, 'error' => 'Introduce un CIF, DNI o NIE español válido (sin espacios, ej. 75741452Z o B72232101).'], 422);
             }
             if (mb_strlen($address) < 5) {
                 respond(['ok' => false, 'error' => 'El domicilio es obligatorio.'], 422);
@@ -1678,10 +1700,16 @@ try {
                 respond(['ok' => false, 'error' => 'El correo electrónico es obligatorio y debe ser válido.'], 422);
             }
 
-            $dup = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ?');
+            $dup = $pdo->prepare('SELECT id, name FROM users WHERE email = ? AND id != ?');
             $dup->execute([$email, $cid]);
-            if ($dup->fetch()) {
-                respond(['ok' => false, 'error' => 'Ya existe otro usuario registrado con ese correo electrónico.'], 409);
+            if ($dupEmailRow = $dup->fetch()) {
+                respond(['ok' => false, 'error' => "Ya existe otro usuario con el correo {$email} ({$dupEmailRow['name']}). No se permiten duplicados."], 409);
+            }
+
+            $dupCif = $pdo->prepare("SELECT id, name FROM users WHERE cif = ? AND id != ? AND role = 'cliente'");
+            $dupCif->execute([$cif, $cid]);
+            if ($dupCifRow = $dupCif->fetch()) {
+                respond(['ok' => false, 'error' => "Ya existe otro cliente con el CIF/DNI {$cif} ({$dupCifRow['name']}). No se permiten duplicados."], 409);
             }
 
             $pdo->prepare("UPDATE users SET name = ?, client_code = ?, cif = ?, address = ?, phone = ?, email = ?, client_type = ? WHERE id = ? AND role = 'cliente'")
@@ -1790,7 +1818,7 @@ try {
             if ($clientMode === 'new') {
                 $cName = cleanText($_POST['new_client_name'] ?? '', 140);
                 $cCode = cleanText($_POST['new_client_code'] ?? '', 30);
-                $cCif = strtoupper(cleanText($_POST['new_client_cif'] ?? '', 30));
+                $cCif = normalizeCifDni($_POST['new_client_cif'] ?? '');
                 $cAddress = cleanText($_POST['new_client_address'] ?? '', 240);
                 $cPhone = cleanText($_POST['new_client_phone'] ?? '', 30);
                 $cEmail = strtolower(cleanText($_POST['new_client_email'] ?? '', 160));
@@ -1802,8 +1830,8 @@ try {
                 if (mb_strlen($cName) < 2) {
                     respond(['ok' => false, 'error' => 'La razón social o nombre y apellidos del cliente es obligatoria.'], 422);
                 }
-                if (mb_strlen($cCif) < 5) {
-                    respond(['ok' => false, 'error' => 'El CIF o DNI del cliente es obligatorio.'], 422);
+                if (!isValidSpanishCifDni($cCif)) {
+                    respond(['ok' => false, 'error' => 'El CIF, DNI o NIE no tiene un formato válido (ej. 75741452Z o B72232101).'], 422);
                 }
                 if (mb_strlen($cAddress) < 5) {
                     respond(['ok' => false, 'error' => 'El domicilio del cliente es obligatorio.'], 422);
@@ -1812,24 +1840,35 @@ try {
                     respond(['ok' => false, 'error' => 'El correo electrónico del cliente es obligatorio y debe ser válido.'], 422);
                 }
 
-                $existing = $pdo->prepare('SELECT * FROM users WHERE email = ?');
-                $existing->execute([$cEmail]);
-                $found = $existing->fetch();
-
-                if ($found) {
-                    $clientId = (int) $found['id'];
-                    $clientRow = $found;
-                } else {
-                    $pdo->prepare('
-                        INSERT INTO users (name, company, client_code, cif, address, phone, email, client_type, password_hash, role, email_notifications, password_set)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
-                    ')->execute([$cName, $cName, $cCode, $cCif, $cAddress, $cPhone, $cEmail, $cType]);
-                    $clientId = (int) $pdo->lastInsertId();
-                    $clientCreatedNow = true;
-                    $cStmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
-                    $cStmt->execute([$clientId]);
-                    $clientRow = $cStmt->fetch();
+                // Bloquear duplicados por Correo electrónico
+                $dupEmail = $pdo->prepare('SELECT id, name, email FROM users WHERE email = ?');
+                $dupEmail->execute([$cEmail]);
+                if ($foundEmail = $dupEmail->fetch()) {
+                    respond([
+                        'ok'    => false,
+                        'error' => "Ya existe un cliente con el correo {$cEmail} ({$foundEmail['name']}). Selecciónalo en 'Cliente existente' para evitar duplicados.",
+                    ], 409);
                 }
+
+                // Bloquear duplicados por CIF / DNI
+                $dupCif = $pdo->prepare("SELECT id, name, cif FROM users WHERE cif = ? AND role = 'cliente'");
+                $dupCif->execute([$cCif]);
+                if ($foundCif = $dupCif->fetch()) {
+                    respond([
+                        'ok'    => false,
+                        'error' => "Ya existe un cliente registrado con el CIF/DNI {$cCif} ({$foundCif['name']}). No se pueden crear dos empresas ni personas físicas con el mismo CIF/DNI.",
+                    ], 409);
+                }
+
+                $pdo->prepare('
+                    INSERT INTO users (name, company, client_code, cif, address, phone, email, client_type, password_hash, role, email_notifications, password_set)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
+                ')->execute([$cName, $cName, $cCode, $cCif, $cAddress, $cPhone, $cEmail, $cType]);
+                $clientId = (int) $pdo->lastInsertId();
+                $clientCreatedNow = true;
+                $cStmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
+                $cStmt->execute([$clientId]);
+                $clientRow = $cStmt->fetch();
             } else {
                 $cStmt = $pdo->prepare('SELECT * FROM users WHERE id = ? AND role = "cliente"');
                 $cStmt->execute([$clientId]);
