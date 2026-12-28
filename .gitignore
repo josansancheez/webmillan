@@ -1,5 +1,6 @@
-# Base de datos SQLite generada en ejecución por el Portal de Clientes
+# Base de datos SQLite y archivos PDF subidos en ejecución por el Portal de Clientes
 data/*.sqlite
 data/*.sqlite-wal
 data/*.sqlite-shm
+data/pdfs/
 .DS_Store

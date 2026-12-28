@@ -1,1 +1,1 @@
-feat: crear Portal de Clientes con login, CRUD PHP+SQLite, boton en navbar y seccion en index
+feat: rehacer Portal de Clientes para facturas, presupuestos y albaranes en PDF con visor, notificaciones y panel admin

@@ -1,32 +1,29 @@
 /**
- * Portal de Clientes — Lógica de Autenticación y CRUD
+ * Portal de Clientes — Facturas, Presupuestos y Albaranes en PDF
  * Millán Chiclana (Millán Servicios Montajes e Interiorismos S.L.)
- *
- * Conecta con api/portal.php (PHP + SQLite). Si la página se abre sin servidor PHP
- * (por ejemplo file:// o hosting estático), activa automáticamente un motor localStorage
- * equivalente para que el portal funcione siempre sin bloqueos.
  */
 (function () {
   'use strict';
 
   const API_URL = 'api/portal.php';
-  const LS_USERS_KEY = 'millan_portal_users_v1';
-  const LS_RECORDS_KEY = 'millan_portal_records_v1';
-  const LS_SESSION_KEY = 'millan_portal_session_v1';
+  const MONTH_NAMES = [
+    '', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
 
   const state = {
-    mode: 'php', // 'php' | 'local'
     user: null,
-    records: [],
-    stats: { total: 0, in_progress: 0, delivered: 0, total_euros: 0 },
-    editingId: null,
-    deletingId: null,
-    viewingRecord: null,
+    documents: [],
+    clients: [],
+    notifications: [],
+    unreadCount: 0,
+    activeDocType: 'all',
+    activeAdminTab: 'documents',
+    editingDocId: null,
+    deletingDocId: null,
+    viewingDoc: null,
   };
 
-  // --------------------------------------------------------------------------
-  // Utilidades de formato y seguridad HTML
-  // --------------------------------------------------------------------------
   function escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -37,921 +34,869 @@
   }
 
   function formatEuros(amount) {
-    const num = Number(amount) || 0;
-    return num.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+    return (Number(amount) || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
   }
 
   function formatDate(dateStr) {
-    if (!dateStr) return 'Sin definir';
-    const parts = String(dateStr).split('-');
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-    return dateStr;
+    if (!dateStr) return '—';
+    const p = String(dateStr).split('-');
+    return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dateStr;
   }
 
-  function statusBadgeClasses(status) {
+  function monthYearLabel(dateStr) {
+    const p = String(dateStr || '').split('-');
+    if (p.length !== 3) return 'Sin fecha';
+    const m = parseInt(p[1], 10);
+    return `${MONTH_NAMES[m] || p[1]} ${p[0]}`;
+  }
+
+  function statusClasses(status) {
     switch (status) {
+      case 'Pagada':
+      case 'Aceptado':
       case 'Entregado':
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-      case 'Listo para recoger':
-        return 'bg-sky-50 text-sky-800 border-sky-200';
-      case 'En preparación':
-        return 'bg-amber-50 text-amber-800 border-amber-200';
       case 'Pendiente':
-        return 'bg-orange-50 text-orange-800 border-orange-200';
+        return 'bg-amber-50 text-amber-800 border-amber-200';
+      case 'En revisión':
+        return 'bg-sky-50 text-sky-800 border-sky-200';
+      case 'Rechazado':
+        return 'bg-red-50 text-red-700 border-red-200';
       default:
         return 'bg-zinc-100 text-zinc-700 border-zinc-200';
     }
   }
 
-  function showToast(message, type = 'success') {
-    const container = document.getElementById('portal-toast-container');
-    if (!container) return;
-    const toast = document.createElement('div');
-    const bg = type === 'error'
+  function docTypeClasses(type) {
+    if (type === 'Factura') return 'bg-[#111111] text-white';
+    if (type === 'Presupuesto') return 'bg-amber-100 text-amber-900 border border-amber-200';
+    return 'bg-sky-100 text-sky-900 border border-sky-200';
+  }
+
+  function showToast(msg, type = 'success') {
+    const box = document.getElementById('portal-toast-container');
+    if (!box) return;
+    const el = document.createElement('div');
+    const cls = type === 'error'
       ? 'bg-red-600 text-white border-red-700'
       : 'bg-[#111111] text-white border-[#27272A]';
-    toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold flex items-center justify-between gap-3 transition-all duration-300 ${bg}`;
-    toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-    container.appendChild(toast);
+    el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold transition-all duration-300 ${cls}`;
+    el.textContent = msg;
+    box.appendChild(el);
     setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateY(8px)';
-      setTimeout(() => toast.remove(), 300);
-    }, 3200);
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(8px)';
+      setTimeout(() => el.remove(), 300);
+    }, 3500);
   }
 
-  // --------------------------------------------------------------------------
-  // Motor de respaldo localStorage (solo si no hay servidor PHP disponible)
-  // --------------------------------------------------------------------------
-  const localEngine = {
-    seed() {
-      if (!localStorage.getItem(LS_USERS_KEY)) {
-        const users = [
-          {
-            id: 1,
-            name: 'Carlos Mendoza',
-            company: 'Reformas Bahía S.L.',
-            phone: '654 321 987',
-            email: 'cliente@millanchiclana.com',
-            password: 'Millan2026!',
-            role: 'cliente',
-          },
-          {
-            id: 2,
-            name: 'Equipo Millán Chiclana',
-            company: 'Millán Servicios Montajes e Interiorismos S.L.',
-            phone: '956 53 61 04',
-            email: 'admin@millanchiclana.com',
-            password: 'Admin2026!',
-            role: 'admin',
-          },
-        ];
-        localStorage.setItem(LS_USERS_KEY, JSON.stringify(users));
-      }
-
-      if (!localStorage.getItem(LS_RECORDS_KEY)) {
-        const today = new Date();
-        const addDays = (d) => {
-          const dt = new Date(today);
-          dt.setDate(dt.getDate() + d);
-          return dt.toISOString().slice(0, 10);
-        };
-        const records = [
-          {
-            id: 1,
-            user_id: 1,
-            reference: 'MC-2026-001',
-            title: 'Reforma Baño Principal — Villa Sancti Petri',
-            category: 'Presupuesto Exposición',
-            sede: 'Sede Exposición (N23)',
-            status: 'En preparación',
-            address: 'Urb. Novo Sancti Petri, Parcela 14, Chiclana',
-            materials: 'Porcelánico rectificado 60x120 efecto piedra (42 m²), plato de ducha resina 160x80 blanco mate, mampara fija perfil negro, grifería empotrada termostática.',
-            estimated_amount: 3480.5,
-            target_date: addDays(5),
-            notes: 'Cliente confirma acabado mate. Avisar 24h antes para descarga en puerta.',
-            updated_at: new Date().toISOString(),
-          },
-          {
-            id: 2,
-            user_id: 1,
-            reference: 'MC-2026-002',
-            title: 'Suministro Obra Gruesa y Morteros — Chalet La Barrosa',
-            category: 'Pedido Almacén',
-            sede: 'Sede Almacén (N16)',
-            status: 'Listo para recoger',
-            address: 'Camino de la Laguna 28, Chiclana de la Frontera',
-            materials: '40 sacos cemento cola C2TE S1, 2 palets ladrillo hueco doble, 2 big-bag arena lavada, 15 sacos mortero monocapa blanco, malla fibra de vidrio.',
-            estimated_amount: 1245,
-            target_date: addDays(1),
-            notes: 'Recogida con camión pluma a primera hora (08:00h) en Nave N16.',
-            updated_at: new Date().toISOString(),
-          },
-          {
-            id: 3,
-            user_id: 1,
-            reference: 'MC-2026-003',
-            title: 'Insertable de Leña Salón — Casa Centro Chiclana',
-            category: 'Chimenea y Estufa',
-            sede: 'Sede Exposición (N23)',
-            status: 'Pendiente',
-            address: 'C/ La Vega 12, 11130 Chiclana de la Frontera',
-            materials: 'Casete insertable de leña 80 cm doble combustión, kit tubería inoxidable doble pared 6m, rejillas de convección blancas y sombrero anti-viento.',
-            estimated_amount: 2190,
-            target_date: addDays(12),
-            notes: 'Pendiente de validar altura exacta del tiro con el instalador.',
-            updated_at: new Date().toISOString(),
-          },
-          {
-            id: 4,
-            user_id: 1,
-            reference: 'MC-2026-004',
-            title: 'Pavimento Exterior Antideslizante — Piscina Conil',
-            category: 'Reforma Integral',
-            sede: 'Ambas Sedes',
-            status: 'Entregado',
-            address: 'Urb. Fuente del Gallo, Conil de la Frontera',
-            materials: 'Pavimento porcelánico C3 antideslizante imitación madera (65 m²), coronación piscina, cemento cola flexible exterior y junta epoxi.',
-            estimated_amount: 4120,
-            target_date: addDays(-4),
-            notes: 'Entregado completo y firmado por encargado de obra.',
-            updated_at: new Date().toISOString(),
-          },
-        ];
-        localStorage.setItem(LS_RECORDS_KEY, JSON.stringify(records));
-      }
-    },
-
-    getUsers() {
-      this.seed();
-      return JSON.parse(localStorage.getItem(LS_USERS_KEY) || '[]');
-    },
-    saveUsers(users) {
-      localStorage.setItem(LS_USERS_KEY, JSON.stringify(users));
-    },
-    getRecords() {
-      this.seed();
-      return JSON.parse(localStorage.getItem(LS_RECORDS_KEY) || '[]');
-    },
-    saveRecords(records) {
-      localStorage.setItem(LS_RECORDS_KEY, JSON.stringify(records));
-    },
-    getCurrentUser() {
-      const id = Number(localStorage.getItem(LS_SESSION_KEY) || 0);
-      if (!id) return null;
-      const u = this.getUsers().find((x) => x.id === id);
-      if (!u) return null;
-      const { password, ...safe } = u;
-      return safe;
-    },
-
-    handle(action, body = {}, query = {}) {
-      this.seed();
-      const users = this.getUsers();
-      const records = this.getRecords();
-
-      if (action === 'me') {
-        const user = this.getCurrentUser();
-        return { ok: true, authenticated: !!user, user };
-      }
-
-      if (action === 'login') {
-        const email = String(body.email || '').trim().toLowerCase();
-        const password = String(body.password || '');
-        const found = users.find((u) => u.email.toLowerCase() === email && u.password === password);
-        if (!found) return { ok: false, error: 'Correo electrónico o contraseña incorrectos.' };
-        localStorage.setItem(LS_SESSION_KEY, String(found.id));
-        const { password: _, ...safe } = found;
-        return { ok: true, user: safe, message: 'Sesión iniciada correctamente.' };
-      }
-
-      if (action === 'register') {
-        const name = String(body.name || '').trim();
-        const email = String(body.email || '').trim().toLowerCase();
-        const password = String(body.password || '');
-        if (name.length < 2) return { ok: false, error: 'Introduce tu nombre completo.' };
-        if (!email.includes('@')) return { ok: false, error: 'Introduce un correo electrónico válido.' };
-        if (password.length < 6) return { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' };
-        if (users.some((u) => u.email.toLowerCase() === email)) {
-          return { ok: false, error: 'Ya existe una cuenta registrada con este correo electrónico.' };
-        }
-        const nextId = users.reduce((m, u) => Math.max(m, u.id), 0) + 1;
-        const newUser = {
-          id: nextId,
-          name,
-          company: String(body.company || '').trim(),
-          phone: String(body.phone || '').trim(),
-          email,
-          password,
-          role: 'cliente',
-        };
-        users.push(newUser);
-        this.saveUsers(users);
-        localStorage.setItem(LS_SESSION_KEY, String(nextId));
-        const { password: _, ...safe } = newUser;
-        return { ok: true, user: safe, message: 'Cuenta creada y sesión iniciada.' };
-      }
-
-      if (action === 'logout') {
-        localStorage.removeItem(LS_SESSION_KEY);
-        return { ok: true, message: 'Sesión cerrada correctamente.' };
-      }
-
-      const currentUser = this.getCurrentUser();
-      if (!currentUser) return { ok: false, error: 'Sesión no iniciada.' };
-      const isAdmin = currentUser.role === 'admin';
-
-      if (action === 'profile') {
-        const idx = users.findIndex((u) => u.id === currentUser.id);
-        if (idx === -1) return { ok: false, error: 'Usuario no encontrado.' };
-        users[idx].name = String(body.name || users[idx].name).trim();
-        users[idx].company = String(body.company || '').trim();
-        users[idx].phone = String(body.phone || '').trim();
-        if (body.new_password) {
-          if (String(body.new_password).length < 6) {
-            return { ok: false, error: 'La nueva contraseña debe tener al menos 6 caracteres.' };
-          }
-          users[idx].password = String(body.new_password);
-        }
-        this.saveUsers(users);
-        const { password: _, ...safe } = users[idx];
-        return { ok: true, user: safe, message: 'Perfil actualizado correctamente.' };
-      }
-
-      if (action === 'list') {
-        const base = isAdmin ? records : records.filter((r) => r.user_id === currentUser.id);
-        const stats = {
-          total: base.length,
-          in_progress: base.filter((r) => ['Pendiente', 'En preparación', 'Listo para recoger'].includes(r.status)).length,
-          delivered: base.filter((r) => r.status === 'Entregado').length,
-          total_euros: Math.round(base.reduce((s, r) => s + (Number(r.estimated_amount) || 0), 0) * 100) / 100,
-        };
-
-        const q = String(query.q || '').trim().toLowerCase();
-        const filtered = base
-          .filter((r) => {
-            if (query.status && query.status !== 'all' && r.status !== query.status) return false;
-            if (query.sede && query.sede !== 'all' && r.sede !== query.sede) return false;
-            if (query.category && query.category !== 'all' && r.category !== query.category) return false;
-            if (q) {
-              const hay = `${r.reference} ${r.title} ${r.materials} ${r.address} ${r.notes}`.toLowerCase();
-              if (!hay.includes(q)) return false;
-            }
-            return true;
-          })
-          .map((r) => {
-            const owner = users.find((u) => u.id === r.user_id);
-            return {
-              ...r,
-              client_name: owner ? owner.name : 'Cliente',
-              client_company: owner ? owner.company : '',
-              client_email: owner ? owner.email : '',
-            };
-          })
-          .sort((a, b) => b.id - a.id);
-
-        return { ok: true, records: filtered, stats };
-      }
-
-      if (action === 'create') {
-        const title = String(body.title || '').trim();
-        if (title.length < 3) return { ok: false, error: 'El título debe tener al menos 3 caracteres.' };
-        const nextId = records.reduce((m, r) => Math.max(m, r.id), 0) + 1;
-        const ref = `MC-${new Date().getFullYear()}-${String(nextId).padStart(3, '0')}`;
-        const rec = {
-          id: nextId,
-          user_id: currentUser.id,
-          reference: ref,
-          title,
-          category: body.category || 'Pedido Almacén',
-          sede: body.sede || 'Sede Exposición (N23)',
-          status: body.status || 'Pendiente',
-          address: String(body.address || '').trim(),
-          materials: String(body.materials || '').trim(),
-          estimated_amount: Math.max(0, Number(body.estimated_amount) || 0),
-          target_date: String(body.target_date || '').trim(),
-          notes: String(body.notes || '').trim(),
-          updated_at: new Date().toISOString(),
-        };
-        records.push(rec);
-        this.saveRecords(records);
-        return { ok: true, record: rec, message: `Registro ${ref} creado correctamente.` };
-      }
-
-      if (action === 'update') {
-        const id = Number(body.id || 0);
-        const idx = records.findIndex((r) => r.id === id);
-        if (idx === -1) return { ok: false, error: 'Registro no encontrado.' };
-        if (!isAdmin && records[idx].user_id !== currentUser.id) {
-          return { ok: false, error: 'No tienes permiso para editar este registro.' };
-        }
-        const title = String(body.title || '').trim();
-        if (title.length < 3) return { ok: false, error: 'El título debe tener al menos 3 caracteres.' };
-        records[idx] = {
-          ...records[idx],
-          title,
-          category: body.category || records[idx].category,
-          sede: body.sede || records[idx].sede,
-          status: body.status || records[idx].status,
-          address: String(body.address || '').trim(),
-          materials: String(body.materials || '').trim(),
-          estimated_amount: Math.max(0, Number(body.estimated_amount) || 0),
-          target_date: String(body.target_date || '').trim(),
-          notes: String(body.notes || '').trim(),
-          updated_at: new Date().toISOString(),
-        };
-        this.saveRecords(records);
-        return { ok: true, record: records[idx], message: `Registro ${records[idx].reference} actualizado correctamente.` };
-      }
-
-      if (action === 'delete') {
-        const id = Number(body.id || 0);
-        const idx = records.findIndex((r) => r.id === id);
-        if (idx === -1) return { ok: false, error: 'Registro no encontrado.' };
-        if (!isAdmin && records[idx].user_id !== currentUser.id) {
-          return { ok: false, error: 'No tienes permiso para eliminar este registro.' };
-        }
-        const ref = records[idx].reference;
-        records.splice(idx, 1);
-        this.saveRecords(records);
-        return { ok: true, message: `Registro ${ref} eliminado correctamente.` };
-      }
-
-      return { ok: false, error: 'Acción no reconocida.' };
-    },
-  };
-
-  // --------------------------------------------------------------------------
-  // Cliente HTTP unificado (PHP SQLite con fallback automático a localStorage)
-  // --------------------------------------------------------------------------
-  async function apiRequest(action, { method = 'GET', body = null, query = {} } = {}) {
-    if (state.mode === 'local') {
-      return localEngine.handle(action, body || {}, query);
-    }
-
+  async function api(action, { method = 'GET', body = null, formData = null, query = {} } = {}) {
     const params = new URLSearchParams({ action, ...query });
-    const url = `${API_URL}?${params.toString()}`;
-    const options = {
-      method,
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    };
-    if (body !== null) {
-      options.headers['Content-Type'] = 'application/json';
-      options.body = JSON.stringify(body);
+    const opts = { method, credentials: 'same-origin', headers: { Accept: 'application/json' } };
+    if (formData) {
+      opts.body = formData;
+    } else if (body !== null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
     }
-
     try {
-      const res = await fetch(url, options);
-      const text = await res.text();
-      if (text.trim().startsWith('<?php')) {
-        throw new Error('PHP no ejecutado en este servidor');
-      }
-      const data = JSON.parse(text);
-      return data;
+      const res = await fetch(`${API_URL}?${params.toString()}`, opts);
+      return await res.json();
     } catch (_) {
-      state.mode = 'local';
-      updateEngineBadge();
-      return localEngine.handle(action, body || {}, query);
+      return { ok: false, error: 'No se pudo conectar con el servidor PHP del portal. Asegúrate de acceder desde el servidor web (MAMP o localhost).' };
     }
   }
 
-  function updateEngineBadge() {
-    const badge = document.getElementById('dash-engine-badge');
-    if (!badge) return;
-    if (state.mode === 'php') {
-      badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
-      badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Base de datos PHP · SQLite</span>';
-    } else {
-      badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
-      badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>Modo Local (Navegador)</span>';
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  // Control de Vistas y Modales
-  // --------------------------------------------------------------------------
-  function showView(viewName) {
-    document.getElementById('portal-loading-view').classList.toggle('hidden', viewName !== 'loading');
-    document.getElementById('portal-auth-view').classList.toggle('hidden', viewName !== 'auth');
-    document.getElementById('portal-dashboard-view').classList.toggle('hidden', viewName !== 'dashboard');
+  function showView(name) {
+    document.getElementById('portal-loading-view').classList.toggle('hidden', name !== 'loading');
+    document.getElementById('portal-auth-view').classList.toggle('hidden', name !== 'auth');
+    document.getElementById('portal-dashboard-view').classList.toggle('hidden', name !== 'dashboard');
+    document.getElementById('notif-wrapper').classList.toggle('hidden', name !== 'dashboard');
   }
 
   function openModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.remove('hidden');
+    document.getElementById(id)?.classList.remove('hidden');
   }
 
   function closeModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
+    if (id === 'pdf-viewer-modal') {
+      document.getElementById('pdf-viewer-iframe').src = 'about:blank';
+    }
   }
 
-  function setAuthError(msg) {
-    const box = document.getElementById('auth-error-box');
-    if (!box) return;
-    if (!msg) {
-      box.classList.add('hidden');
-      box.textContent = '';
-    } else {
-      box.textContent = msg;
-      box.classList.remove('hidden');
-    }
+  function setAuthMessage(errorMsg = '', infoMsg = '') {
+    const err = document.getElementById('auth-error-box');
+    const info = document.getElementById('auth-info-box');
+    err.classList.toggle('hidden', !errorMsg);
+    err.textContent = errorMsg;
+    info.classList.toggle('hidden', !infoMsg);
+    info.textContent = infoMsg;
   }
 
   function switchAuthTab(tab) {
-    setAuthError('');
+    setAuthMessage('', '');
     const isLogin = tab === 'login';
     document.getElementById('portal-login-form').classList.toggle('hidden', !isLogin);
-    document.getElementById('portal-register-form').classList.toggle('hidden', isLogin);
+    document.getElementById('portal-activate-panel').classList.toggle('hidden', isLogin);
 
-    const btnLogin = document.getElementById('tab-btn-login');
-    const btnReg = document.getElementById('tab-btn-register');
+    const b1 = document.getElementById('tab-btn-login');
+    const b2 = document.getElementById('tab-btn-activate');
+    b1.setAttribute('aria-selected', String(isLogin));
+    b2.setAttribute('aria-selected', String(!isLogin));
+    b1.className = isLogin
+      ? 'py-2.5 px-4 rounded-xl text-sm font-extrabold bg-[#111111] text-white shadow-sm transition-all cursor-pointer'
+      : 'py-2.5 px-4 rounded-xl text-sm font-bold text-[#52525B] hover:text-[#111111] transition-all cursor-pointer';
+    b2.className = !isLogin
+      ? 'py-2.5 px-4 rounded-xl text-sm font-extrabold bg-[#111111] text-white shadow-sm transition-all cursor-pointer'
+      : 'py-2.5 px-4 rounded-xl text-sm font-bold text-[#52525B] hover:text-[#111111] transition-all cursor-pointer';
+  }
 
-    btnLogin.setAttribute('aria-selected', String(isLogin));
-    btnReg.setAttribute('aria-selected', String(!isLogin));
+  // --------------------------------------------------------------------------
+  // Notificaciones (Campana + Desplegable)
+  // --------------------------------------------------------------------------
+  async function loadNotifications() {
+    const res = await api('notifications');
+    if (!res.ok) return;
+    state.notifications = res.notifications || [];
+    state.unreadCount = res.unread_count || 0;
 
-    if (isLogin) {
-      btnLogin.className = 'py-2.5 px-4 rounded-xl text-sm font-extrabold bg-[#111111] text-white shadow-sm transition-all cursor-pointer';
-      btnReg.className = 'py-2.5 px-4 rounded-xl text-sm font-bold text-[#52525B] hover:text-[#111111] transition-all cursor-pointer';
+    const badge = document.getElementById('notif-badge');
+    if (state.unreadCount > 0) {
+      badge.textContent = state.unreadCount > 9 ? '9+' : String(state.unreadCount);
+      badge.classList.remove('hidden');
     } else {
-      btnReg.className = 'py-2.5 px-4 rounded-xl text-sm font-extrabold bg-[#111111] text-white shadow-sm transition-all cursor-pointer';
-      btnLogin.className = 'py-2.5 px-4 rounded-xl text-sm font-bold text-[#52525B] hover:text-[#111111] transition-all cursor-pointer';
+      badge.classList.add('hidden');
     }
-  }
 
-  // --------------------------------------------------------------------------
-  // Renderizado del Dashboard y Tabla CRUD
-  // --------------------------------------------------------------------------
-  function renderUserHeader() {
-    if (!state.user) return;
-    document.getElementById('dash-user-name').textContent = state.user.name || 'Cliente';
-    document.getElementById('dash-user-company').textContent = state.user.company || 'Cuenta Particular';
-    document.getElementById('dash-user-email').textContent = state.user.email || '';
-    document.getElementById('dash-user-email-sep').classList.remove('hidden');
-    document.getElementById('dash-role-badge').textContent = state.user.role === 'admin' ? 'Administrador' : 'Cliente';
-    updateEngineBadge();
-  }
-
-  function renderStats() {
-    document.getElementById('kpi-total').textContent = String(state.stats.total || 0);
-    document.getElementById('kpi-in-progress').textContent = String(state.stats.in_progress || 0);
-    document.getElementById('kpi-delivered').textContent = String(state.stats.delivered || 0);
-    document.getElementById('kpi-euros').textContent = formatEuros(state.stats.total_euros || 0);
-  }
-
-  function renderRecords() {
-    const tbody = document.getElementById('records-table-body');
-    const mobileList = document.getElementById('records-mobile-list');
-    const emptyState = document.getElementById('records-empty-state');
-    const countLabel = document.getElementById('records-count-label');
-
-    const list = state.records || [];
-    countLabel.textContent = `${list.length} ${list.length === 1 ? 'registro' : 'registros'}`;
-
-    if (list.length === 0) {
-      tbody.innerHTML = '';
-      mobileList.innerHTML = '';
-      emptyState.classList.remove('hidden');
+    const listEl = document.getElementById('notif-list');
+    if (state.notifications.length === 0) {
+      listEl.innerHTML = '<div class="p-5 text-center text-xs text-[#71717A]">No tienes notificaciones todavía.</div>';
       return;
     }
 
-    emptyState.classList.add('hidden');
-    const isAdmin = state.user && state.user.role === 'admin';
-
-    tbody.innerHTML = list
-      .map((rec) => {
-        const badgeCls = statusBadgeClasses(rec.status);
-        const ownerLine = isAdmin && rec.client_name
-          ? `<span class="block text-[11px] font-semibold text-[#52525B] mt-0.5">Cliente: ${escapeHtml(rec.client_name)}${rec.client_company ? ' · ' + escapeHtml(rec.client_company) : ''}</span>`
-          : '';
+    listEl.innerHTML = state.notifications
+      .map((n) => {
+        const unread = Number(n.is_read) === 0;
         return `
-          <tr class="hover:bg-[#F9FAFB] transition-colors">
-            <td class="py-4 px-5 align-top whitespace-nowrap">
-              <span class="inline-block px-2.5 py-1 rounded-lg bg-[#F4F4F5] border border-[#E5E7EB] text-xs font-extrabold text-[#111111]">
-                ${escapeHtml(rec.reference)}
+          <button
+            type="button"
+            data-notif-id="${n.id}"
+            data-notif-doc="${n.document_id || ''}"
+            class="w-full text-left px-4 py-3 hover:bg-[#F9FAFB] transition-colors flex items-start gap-3 cursor-pointer ${unread ? 'bg-emerald-50/50' : ''}"
+          >
+            <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? 'bg-emerald-500' : 'bg-gray-300'}"></span>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-extrabold text-[#18181B]">${escapeHtml(n.title)}</p>
+              <p class="text-[11px] text-[#52525B] mt-0.5 leading-snug">${escapeHtml(n.message)}</p>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  // --------------------------------------------------------------------------
+  // Documentos agrupados por Mes y Año
+  // --------------------------------------------------------------------------
+  function populateYearsDropdown(years) {
+    const sel = document.getElementById('filter-year');
+    const current = sel.value;
+    sel.innerHTML = '<option value="all">Todos los años</option>' +
+      (years || []).map((y) => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('');
+    if ([...sel.options].some((o) => o.value === current)) {
+      sel.value = current;
+    }
+  }
+
+  function renderGroupedDocuments() {
+    const container = document.getElementById('documents-grouped-container');
+    const emptyState = document.getElementById('documents-empty-state');
+    const countLabel = document.getElementById('docs-count-label');
+    const docs = state.documents || [];
+    const isAdmin = state.user?.role === 'admin';
+
+    countLabel.textContent = `${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`;
+
+    if (docs.length === 0) {
+      container.innerHTML = '';
+      emptyState.classList.remove('hidden');
+      return;
+    }
+    emptyState.classList.add('hidden');
+
+    // Agrupar por YYYY-MM manteniendo el orden descendente
+    const groups = new Map();
+    for (const d of docs) {
+      const key = String(d.doc_date || '').slice(0, 7) || 'sin-fecha';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(d);
+    }
+
+    let html = '';
+    for (const [key, items] of groups.entries()) {
+      const label = key === 'sin-fecha' ? 'Sin fecha' : monthYearLabel(`${key}-01`);
+      const groupSum = items.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+
+      html += `
+        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
+          <div class="px-5 sm:px-6 py-3.5 bg-[#F9FAFB] border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#111111]"></span>
+              <h3 class="text-sm sm:text-base font-extrabold text-[#18181B]">${escapeHtml(label)}</h3>
+              <span class="text-xs font-bold text-[#71717A]">(${items.length} ${items.length === 1 ? 'archivo' : 'archivos'})</span>
+            </div>
+            <span class="text-xs font-extrabold text-[#3F3F46]">Subtotal: ${formatEuros(groupSum)}</span>
+          </div>
+
+          <div class="divide-y divide-[#F3F4F6]">
+            ${items.map((doc) => {
+              const isNew = !isAdmin && Number(doc.is_seen_by_client) === 0;
+              const canAccept = !isAdmin && doc.doc_type === 'Presupuesto' && doc.status !== 'Aceptado';
+              const dlUrl = `${API_URL}?action=download&id=${doc.id}`;
+              return `
+                <div class="p-4 sm:px-6 sm:py-4 hover:bg-[#F9FAFB]/70 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div class="min-w-0 flex-1 space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      ${isNew ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white">Nuevo</span>' : ''}
+                      <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold ${docTypeClasses(doc.doc_type)}">${escapeHtml(doc.doc_type)}</span>
+                      <span class="text-xs font-extrabold text-[#111111] font-mono">${escapeHtml(doc.doc_number)}</span>
+                      <span class="text-xs text-[#71717A]">· ${escapeHtml(formatDate(doc.doc_date))}</span>
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${statusClasses(doc.status)}">${escapeHtml(doc.status)}</span>
+                    </div>
+                    <p class="text-sm sm:text-base font-extrabold text-[#18181B] leading-snug">${escapeHtml(doc.title)}</p>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B]">
+                      <span>${escapeHtml(doc.sede)}</span>
+                      ${isAdmin ? `<span>· <strong class="text-[#18181B]">${escapeHtml(doc.client_name)}</strong> (${escapeHtml(doc.client_email)})</span>` : ''}
+                      ${doc.notes ? `<span class="truncate max-w-md">· ${escapeHtml(doc.notes)}</span>` : ''}
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 shrink-0">
+                    <div class="text-left lg:text-right mr-2">
+                      <span class="block text-[10px] font-bold uppercase text-[#71717A]">Importe</span>
+                      <span class="text-base font-extrabold text-[#111111]">${formatEuros(doc.amount)}</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" data-doc-action="view" data-id="${doc.id}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#111111] hover:bg-[#27272A] text-white cursor-pointer">
+                        <span>Ver PDF</span>
+                      </button>
+                      <a href="${dlUrl}" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] border border-[#E5E7EB]">
+                        <span>Descargar</span>
+                      </a>
+                      ${canAccept ? `
+                        <button type="button" data-doc-action="accept" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
+                          ✓ Aceptar
+                        </button>
+                      ` : ''}
+                      ${!isAdmin ? `
+                        <button type="button" data-doc-action="inquiry" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-[#3F3F46] bg-white hover:bg-[#F4F4F5] border border-[#D1D5DB] cursor-pointer">
+                          Consultar
+                        </button>
+                      ` : `
+                        <button type="button" data-doc-action="edit" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-[#18181B] bg-white hover:bg-[#F4F4F5] border border-[#D1D5DB] cursor-pointer">
+                          Editar
+                        </button>
+                        <button type="button" data-doc-action="delete" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">
+                          Borrar
+                        </button>
+                      `}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    container.innerHTML = html;
+  }
+
+  async function loadDocuments() {
+    const query = {
+      q: document.getElementById('filter-search').value.trim(),
+      doc_type: state.activeDocType,
+      year: document.getElementById('filter-year').value,
+      month: document.getElementById('filter-month').value,
+      sede: document.getElementById('filter-sede').value,
+      status: document.getElementById('filter-status').value,
+    };
+    if (state.user?.role === 'admin') {
+      const cid = document.getElementById('filter-client').value;
+      if (cid && cid !== '0') query.client_id = cid;
+    }
+
+    const res = await api('list_documents', { query });
+    if (!res.ok) {
+      showToast(res.error || 'Error al cargar documentos.', 'error');
+      return;
+    }
+
+    state.documents = res.documents || [];
+    populateYearsDropdown(res.years || []);
+
+    const st = res.stats || {};
+    document.getElementById('kpi-facturas').textContent = String(st.facturas || 0);
+    document.getElementById('kpi-presupuestos').textContent = String(st.presupuestos || 0);
+    document.getElementById('kpi-albaranes').textContent = String(st.albaranes || 0);
+    document.getElementById('kpi-euros').textContent = formatEuros(st.total_euros || 0);
+
+    const unseenPill = document.getElementById('dash-unseen-pill');
+    if (state.user?.role !== 'admin' && (st.unseen || 0) > 0) {
+      document.getElementById('dash-unseen-text').textContent = `${st.unseen} ${st.unseen === 1 ? 'archivo nuevo' : 'archivos nuevos'}`;
+      unseenPill.classList.remove('hidden');
+    } else {
+      unseenPill.classList.add('hidden');
+    }
+
+    renderGroupedDocuments();
+  }
+
+  // --------------------------------------------------------------------------
+  // Visor PDF y Acciones sobre Documentos
+  // --------------------------------------------------------------------------
+  function openPdfViewer(docId) {
+    const doc = state.documents.find((d) => Number(d.id) === Number(docId));
+    if (!doc) return;
+    state.viewingDoc = doc;
+    const isAdmin = state.user?.role === 'admin';
+
+    document.getElementById('pdf-modal-type').textContent = doc.doc_type;
+    document.getElementById('pdf-modal-number').textContent = `${doc.doc_number} · ${formatDate(doc.doc_date)} · ${formatEuros(doc.amount)}`;
+    document.getElementById('pdf-modal-title').textContent = doc.title;
+    document.getElementById('pdf-modal-download-link').href = `${API_URL}?action=download&id=${doc.id}`;
+    document.getElementById('pdf-viewer-iframe').src = `${API_URL}?action=download&id=${doc.id}&inline=1`;
+
+    const acceptBtn = document.getElementById('pdf-modal-accept-btn');
+    const inqBtn = document.getElementById('pdf-modal-inquiry-btn');
+    acceptBtn.classList.toggle('hidden', isAdmin || doc.doc_type !== 'Presupuesto' || doc.status === 'Aceptado');
+    inqBtn.classList.toggle('hidden', isAdmin);
+
+    openModal('pdf-viewer-modal');
+
+    // Al abrir el PDF, el backend lo marca como visto y lee su notificación: refrescar badges
+    if (!isAdmin && Number(doc.is_seen_by_client) === 0) {
+      setTimeout(() => {
+        loadDocuments();
+        loadNotifications();
+      }, 600);
+    }
+  }
+
+  async function acceptQuote(docId) {
+    const res = await api('accept_quote', { method: 'POST', body: { document_id: Number(docId) } });
+    if (!res.ok) {
+      showToast(res.error || 'No se pudo aceptar el presupuesto.', 'error');
+      return;
+    }
+    showToast(res.message);
+    closeModal('pdf-viewer-modal');
+    await loadDocuments();
+  }
+
+  function openInquiryModal(docId) {
+    const doc = state.documents.find((d) => Number(d.id) === Number(docId));
+    if (!doc) return;
+    document.getElementById('inq-doc-id').value = String(doc.id);
+    document.getElementById('inquiry-doc-label').textContent = `${doc.doc_type} ${doc.doc_number} — ${doc.title}`;
+    document.getElementById('inq-message').value = '';
+    document.getElementById('inquiry-error').classList.add('hidden');
+    openModal('inquiry-modal');
+  }
+
+  // --------------------------------------------------------------------------
+  // Funciones de Administrador (Clientes, Subida/Edición PDF, Consultas)
+  // --------------------------------------------------------------------------
+  async function loadAdminClients() {
+    const res = await api('admin_list_clients');
+    if (!res.ok) return;
+    state.clients = res.clients || [];
+
+    const options = state.clients
+      .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.email)})</option>`)
+      .join('');
+
+    document.getElementById('adoc-client-id').innerHTML = options || '<option value="0">Sin clientes todavía</option>';
+    document.getElementById('filter-client').innerHTML = '<option value="0">Todos los clientes</option>' + options;
+
+    document.getElementById('admin-clients-tbody').innerHTML = state.clients
+      .map((c) => {
+        const active = Number(c.password_set) === 1;
+        return `
+          <tr class="hover:bg-[#F9FAFB]">
+            <td class="py-3.5 px-5">
+              <p class="font-extrabold text-[#18181B]">${escapeHtml(c.name)}</p>
+              <p class="text-xs text-[#52525B]">${escapeHtml(c.company || 'Particular')}${c.cif ? ' · ' + escapeHtml(c.cif) : ''}</p>
+            </td>
+            <td class="py-3.5 px-4 text-xs">
+              <p class="font-semibold text-[#18181B]">${escapeHtml(c.email)}</p>
+              <p class="text-[#52525B]">${escapeHtml(c.phone || '—')}</p>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border ${active ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">
+                ${active ? 'Contraseña activa' : 'Pendiente activar contraseña'}
               </span>
             </td>
-            <td class="py-4 px-4 align-top max-w-xs">
-              <p class="font-extrabold text-[#18181B] leading-snug">${escapeHtml(rec.title)}</p>
-              ${rec.address ? `<p class="text-xs text-[#52525B] mt-0.5 truncate">${escapeHtml(rec.address)}</p>` : ''}
-              ${ownerLine}
+            <td class="py-3.5 px-4 text-xs font-bold text-[#3F3F46]">
+              ${Number(c.email_notifications) === 1 ? 'Activados' : 'Desactivados'}
             </td>
-            <td class="py-4 px-4 align-top whitespace-nowrap">
-              <span class="block text-xs font-bold text-[#18181B]">${escapeHtml(rec.category)}</span>
-              <span class="block text-[11px] text-[#52525B] mt-0.5">${escapeHtml(rec.sede)}</span>
-            </td>
-            <td class="py-4 px-4 align-top whitespace-nowrap">
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold border ${badgeCls}">
-                ${escapeHtml(rec.status)}
-              </span>
-            </td>
-            <td class="py-4 px-4 align-top text-right whitespace-nowrap font-extrabold text-[#18181B]">
-              ${formatEuros(rec.estimated_amount)}
-            </td>
-            <td class="py-4 px-4 align-top whitespace-nowrap text-xs font-semibold text-[#3F3F46]">
-              ${escapeHtml(formatDate(rec.target_date))}
-            </td>
-            <td class="py-4 px-5 align-top text-right whitespace-nowrap">
-              <div class="inline-flex items-center gap-1.5">
-                <button type="button" data-action="view" data-id="${rec.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">
-                  Ver
-                </button>
-                <button type="button" data-action="edit" data-id="${rec.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[#111111] hover:bg-[#27272A] cursor-pointer">
-                  Editar
-                </button>
-                <button type="button" data-action="delete" data-id="${rec.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">
-                  Eliminar
-                </button>
-              </div>
+            <td class="py-3.5 px-5 text-right font-extrabold text-[#111111]">
+              ${c.doc_count}
             </td>
           </tr>
         `;
       })
       .join('');
+  }
 
-    mobileList.innerHTML = list
-      .map((rec) => {
-        const badgeCls = statusBadgeClasses(rec.status);
-        return `
-          <div class="p-4 sm:p-5 space-y-3">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <span class="inline-block px-2 py-0.5 rounded-md bg-[#F4F4F5] border border-[#E5E7EB] text-[11px] font-extrabold text-[#111111] mb-1">
-                  ${escapeHtml(rec.reference)}
-                </span>
-                <h3 class="text-sm font-extrabold text-[#18181B] leading-snug">${escapeHtml(rec.title)}</h3>
-              </div>
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 ${badgeCls}">
-                ${escapeHtml(rec.status)}
-              </span>
+  async function loadAdminInquiries() {
+    const res = await api('admin_list_inquiries');
+    if (!res.ok) return;
+    const list = res.inquiries || [];
+    const el = document.getElementById('admin-inquiries-list');
+    if (list.length === 0) {
+      el.innerHTML = '<div class="p-8 text-center text-sm text-[#71717A]">No hay consultas de clientes todavía.</div>';
+      return;
+    }
+    el.innerHTML = list
+      .map((i) => `
+        <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#111111] text-white">${escapeHtml(i.doc_number)}</span>
+              <span class="text-xs font-bold text-[#18181B]">${escapeHtml(i.client_name)} (${escapeHtml(i.client_email)})</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${i.status === 'Respondida' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">${escapeHtml(i.status)}</span>
             </div>
-
-            <div class="grid grid-cols-2 gap-2 text-xs text-[#52525B] bg-[#F9FAFB] rounded-xl p-3 border border-[#F3F4F6]">
-              <div><strong class="text-[#18181B]">Tipo:</strong> ${escapeHtml(rec.category)}</div>
-              <div><strong class="text-[#18181B]">Sede:</strong> ${escapeHtml(rec.sede)}</div>
-              <div><strong class="text-[#18181B]">Importe:</strong> ${formatEuros(rec.estimated_amount)}</div>
-              <div><strong class="text-[#18181B]">Fecha:</strong> ${escapeHtml(formatDate(rec.target_date))}</div>
-            </div>
-
-            <div class="flex items-center justify-end gap-2 pt-1">
-              <button type="button" data-action="view" data-id="${rec.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Ver</button>
-              <button type="button" data-action="edit" data-id="${rec.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#111111] hover:bg-[#27272A] cursor-pointer">Editar</button>
-              <button type="button" data-action="delete" data-id="${rec.id}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">Eliminar</button>
-            </div>
+            <p class="text-sm text-[#18181B]">${escapeHtml(i.message)}</p>
+            <p class="text-[11px] text-[#71717A]">Documento: ${escapeHtml(i.doc_title)} · ${escapeHtml(i.created_at)}</p>
           </div>
-        `;
-      })
+          ${i.status !== 'Respondida' ? `
+            <button type="button" data-resolve-inquiry="${i.id}" class="px-3.5 py-2 rounded-xl text-xs font-extrabold btn-primary-green shrink-0 cursor-pointer">
+              Marcar respondida
+            </button>
+          ` : ''}
+        </div>
+      `)
       .join('');
   }
 
-  async function loadRecords() {
-    const query = {
-      q: document.getElementById('filter-search').value.trim(),
-      category: document.getElementById('filter-category').value,
-      sede: document.getElementById('filter-sede').value,
-      status: document.getElementById('filter-status').value,
-    };
-    const res = await apiRequest('list', { query });
-    if (res.ok) {
-      state.records = res.records || [];
-      state.stats = res.stats || state.stats;
-      renderStats();
-      renderRecords();
+  function openAdminDocModal(docId = null) {
+    state.editingDocId = docId;
+    const form = document.getElementById('admin-doc-form');
+    form.reset();
+    document.getElementById('admin-doc-error').classList.add('hidden');
+
+    if (docId) {
+      const doc = state.documents.find((d) => Number(d.id) === Number(docId));
+      if (!doc) return;
+      document.getElementById('admin-doc-modal-title').textContent = `Editar ${doc.doc_number}`;
+      document.getElementById('adoc-submit-btn').textContent = 'Guardar Cambios';
+      document.getElementById('adoc-client-section').classList.add('hidden');
+      document.getElementById('adoc-id').value = String(doc.id);
+      document.getElementById('adoc-type').value = doc.doc_type;
+      document.getElementById('adoc-number').value = doc.doc_number;
+      document.getElementById('adoc-date').value = doc.doc_date;
+      document.getElementById('adoc-title').value = doc.title;
+      document.getElementById('adoc-amount').value = doc.amount;
+      document.getElementById('adoc-status').value = doc.status;
+      document.getElementById('adoc-sede').value = doc.sede;
+      document.getElementById('adoc-notes').value = doc.notes || '';
     } else {
-      showToast(res.error || 'Error al cargar los registros.', 'error');
+      document.getElementById('admin-doc-modal-title').textContent = 'Subir Nuevo Documento PDF';
+      document.getElementById('adoc-submit-btn').textContent = 'Subir y Notificar al Cliente';
+      document.getElementById('adoc-client-section').classList.remove('hidden');
+      document.getElementById('adoc-id').value = '';
+      document.getElementById('adoc-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('adoc-existing-client-box').classList.remove('hidden');
+      document.getElementById('adoc-new-client-box').classList.add('hidden');
     }
+    openModal('admin-doc-modal');
+  }
+
+  function switchAdminTab(tab) {
+    state.activeAdminTab = tab;
+    document.getElementById('panel-documents').classList.toggle('hidden', tab !== 'documents');
+    document.getElementById('panel-clients').classList.toggle('hidden', tab !== 'clients');
+    document.getElementById('panel-inquiries').classList.toggle('hidden', tab !== 'inquiries');
+
+    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+      const active = btn.getAttribute('data-admin-tab') === tab;
+      btn.className = active
+        ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer'
+        : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer';
+    });
+
+    if (tab === 'clients') loadAdminClients();
+    if (tab === 'inquiries') loadAdminInquiries();
   }
 
   // --------------------------------------------------------------------------
-  // Acciones CRUD (Crear, Ver, Editar, Eliminar)
-  // --------------------------------------------------------------------------
-  function openCreateModal() {
-    state.editingId = null;
-    document.getElementById('record-modal-title').textContent = 'Nuevo Pedido / Proyecto';
-    document.getElementById('record-modal-subtitle').textContent = 'Completa los datos para registrarlo en tu portal de cliente';
-    document.getElementById('record-submit-btn').textContent = 'Crear Registro';
-    document.getElementById('record-form').reset();
-    document.getElementById('record-id').value = '';
-    document.getElementById('record-form-error').classList.add('hidden');
-    openModal('record-modal');
-    document.getElementById('rec-title').focus();
-  }
-
-  function openEditModal(id) {
-    const rec = state.records.find((r) => Number(r.id) === Number(id));
-    if (!rec) return;
-    state.editingId = rec.id;
-    document.getElementById('record-modal-title').textContent = `Editar ${rec.reference}`;
-    document.getElementById('record-modal-subtitle').textContent = 'Modifica los datos del registro y guarda los cambios';
-    document.getElementById('record-submit-btn').textContent = 'Guardar Cambios';
-    document.getElementById('record-id').value = String(rec.id);
-    document.getElementById('rec-title').value = rec.title || '';
-    document.getElementById('rec-category').value = rec.category || 'Pedido Almacén';
-    document.getElementById('rec-sede').value = rec.sede || 'Sede Exposición (N23)';
-    document.getElementById('rec-status').value = rec.status || 'Pendiente';
-    document.getElementById('rec-amount').value = rec.estimated_amount ?? '';
-    document.getElementById('rec-date').value = rec.target_date || '';
-    document.getElementById('rec-address').value = rec.address || '';
-    document.getElementById('rec-materials').value = rec.materials || '';
-    document.getElementById('rec-notes').value = rec.notes || '';
-    document.getElementById('record-form-error').classList.add('hidden');
-    openModal('record-modal');
-  }
-
-  function openDetailModal(id) {
-    const rec = state.records.find((r) => Number(r.id) === Number(id));
-    if (!rec) return;
-    state.viewingRecord = rec;
-    document.getElementById('detail-ref').textContent = `${rec.reference} · ${rec.category}`;
-    document.getElementById('detail-modal-title').textContent = rec.title;
-
-    const badgeCls = statusBadgeClasses(rec.status);
-    document.getElementById('detail-modal-body').innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5E7EB]">
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold border ${badgeCls}">
-          ${escapeHtml(rec.status)}
-        </span>
-        <div class="text-right">
-          <span class="block text-[11px] uppercase font-bold text-[#71717A]">Importe Estimado</span>
-          <span class="text-xl font-extrabold text-[#111111]">${formatEuros(rec.estimated_amount)}</span>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB]">
-          <span class="block text-[11px] font-extrabold uppercase text-[#71717A] mb-1">Sede Asignada</span>
-          <p class="font-bold text-[#18181B]">${escapeHtml(rec.sede)}</p>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB]">
-          <span class="block text-[11px] font-extrabold uppercase text-[#71717A] mb-1">Fecha Prevista</span>
-          <p class="font-bold text-[#18181B]">${escapeHtml(formatDate(rec.target_date))}</p>
-        </div>
-      </div>
-
-      <div>
-        <span class="block text-xs font-extrabold uppercase tracking-wider text-[#3F3F46] mb-1">Dirección de Obra / Entrega</span>
-        <p class="text-[#18181B] bg-[#F9FAFB] rounded-xl p-3 border border-[#E5E7EB]">${escapeHtml(rec.address || 'No especificada')}</p>
-      </div>
-
-      <div>
-        <span class="block text-xs font-extrabold uppercase tracking-wider text-[#3F3F46] mb-1">Materiales y Referencias</span>
-        <p class="text-[#18181B] bg-[#F9FAFB] rounded-xl p-3.5 border border-[#E5E7EB] whitespace-pre-line leading-relaxed">${escapeHtml(rec.materials || 'Sin materiales detallados.')}</p>
-      </div>
-
-      ${rec.notes ? `
-        <div>
-          <span class="block text-xs font-extrabold uppercase tracking-wider text-[#3F3F46] mb-1">Observaciones</span>
-          <p class="text-[#52525B] bg-[#F9FAFB] rounded-xl p-3.5 border border-[#E5E7EB] whitespace-pre-line">${escapeHtml(rec.notes)}</p>
-        </div>
-      ` : ''}
-    `;
-    openModal('detail-modal');
-  }
-
-  function openDeleteModal(id) {
-    const rec = state.records.find((r) => Number(r.id) === Number(id));
-    if (!rec) return;
-    state.deletingId = rec.id;
-    document.getElementById('delete-modal-desc').textContent =
-      `Vas a eliminar el registro ${rec.reference} ("${rec.title}"). Esta acción no se puede deshacer.`;
-    openModal('delete-modal');
-  }
-
-  function openProfileModal() {
-    if (!state.user) return;
-    document.getElementById('prof-name').value = state.user.name || '';
-    document.getElementById('prof-company').value = state.user.company || '';
-    document.getElementById('prof-phone').value = state.user.phone || '';
-    document.getElementById('prof-password').value = '';
-    document.getElementById('profile-form-error').classList.add('hidden');
-    openModal('profile-modal');
-  }
-
-  // --------------------------------------------------------------------------
-  // Inicialización y Eventos
+  // Entrada al Dashboard y Bind de Eventos
   // --------------------------------------------------------------------------
   async function enterDashboard(user) {
     state.user = user;
-    renderUserHeader();
+    const isAdmin = user.role === 'admin';
+
+    document.getElementById('dash-user-name').textContent = user.name || 'Cliente';
+    document.getElementById('dash-user-company').textContent = user.company || 'Cuenta Particular';
+    document.getElementById('dash-user-email').textContent = user.email || '';
+    document.getElementById('dash-role-badge').textContent = isAdmin ? 'Administrador Millán' : 'Área de Cliente';
+
+    document.getElementById('btn-admin-upload').classList.toggle('hidden', !isAdmin);
+    document.getElementById('admin-tabs-bar').classList.toggle('hidden', !isAdmin);
+    document.getElementById('admin-client-filter-row').classList.toggle('hidden', !isAdmin);
+
+    switchAdminTab('documents');
     showView('dashboard');
-    await loadRecords();
+
+    if (isAdmin) await loadAdminClients();
+    await Promise.all([loadDocuments(), loadNotifications()]);
   }
 
   function bindEvents() {
-    // Año footer
-    const yearEl = document.getElementById('portal-year');
-    if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+    document.getElementById('portal-year').textContent = String(new Date().getFullYear());
 
-    // Tabs Auth
+    // Tabs Login / Solicitar Contraseña
     document.getElementById('tab-btn-login').addEventListener('click', () => switchAuthTab('login'));
-    document.getElementById('tab-btn-register').addEventListener('click', () => switchAuthTab('register'));
+    document.getElementById('tab-btn-activate').addEventListener('click', () => switchAuthTab('activate'));
+    document.getElementById('link-forgot-password').addEventListener('click', () => {
+      const email = document.getElementById('login-email').value.trim();
+      switchAuthTab('activate');
+      if (email) document.getElementById('act-email').value = email;
+    });
 
     // Mostrar / Ocultar contraseña
     document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const input = document.getElementById(btn.getAttribute('data-toggle-password'));
-        if (!input) return;
-        const isPass = input.type === 'password';
-        input.type = isPass ? 'text' : 'password';
-        btn.textContent = isPass ? 'Ocultar' : 'Ver';
+        const isP = input.type === 'password';
+        input.type = isP ? 'text' : 'password';
+        btn.textContent = isP ? 'Ocultar' : 'Ver';
       });
     });
 
-    // Rellenar credenciales demo
+    // Rellenar cuentas demo
     document.querySelectorAll('[data-fill-demo]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        switchAuthTab('login');
-        const type = btn.getAttribute('data-fill-demo');
-        if (type === 'admin') {
+        const mode = btn.getAttribute('data-fill-demo');
+        if (mode === 'nuevo') {
+          switchAuthTab('activate');
+          document.getElementById('act-email').value = 'nuevo@millanchiclana.com';
+          showToast('Correo de cliente recién creado rellenado. Pulsa "Enviar código".');
+        } else if (mode === 'admin') {
+          switchAuthTab('login');
           document.getElementById('login-email').value = 'admin@millanchiclana.com';
           document.getElementById('login-password').value = 'Admin2026!';
+          showToast('Credenciales de Administrador rellenadas.');
         } else {
+          switchAuthTab('login');
           document.getElementById('login-email').value = 'cliente@millanchiclana.com';
           document.getElementById('login-password').value = 'Millan2026!';
+          showToast('Credenciales de Cliente rellenadas.');
         }
-        showToast('Credenciales de prueba rellenadas. Pulsa "Entrar".');
       });
     });
 
     // Submit Login
     document.getElementById('portal-login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      setAuthError('');
+      setAuthMessage('', '');
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
-
-      const res = await apiRequest('login', { method: 'POST', body: { email, password } });
+      const res = await api('login', { method: 'POST', body: { email, password } });
       if (!res.ok) {
-        setAuthError(res.error || 'No se pudo iniciar sesión.');
+        setAuthMessage(res.error || 'Error al iniciar sesión.');
+        if (res.needs_activation) {
+          document.getElementById('act-email').value = email;
+        }
         return;
       }
-      showToast(res.message || 'Sesión iniciada.');
+      showToast(res.message);
       await enterDashboard(res.user);
     });
 
-    // Submit Register
-    document.getElementById('portal-register-form').addEventListener('submit', async (e) => {
+    // Paso 1 Activación: Solicitar código por correo
+    document.getElementById('portal-request-code-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      setAuthError('');
-      const payload = {
-        name: document.getElementById('reg-name').value.trim(),
-        company: document.getElementById('reg-company').value.trim(),
-        phone: document.getElementById('reg-phone').value.trim(),
-        email: document.getElementById('reg-email').value.trim(),
-        password: document.getElementById('reg-password').value,
-      };
-      const res = await apiRequest('register', { method: 'POST', body: payload });
+      setAuthMessage('', '');
+      const email = document.getElementById('act-email').value.trim();
+      const res = await api('request_password', { method: 'POST', body: { email } });
       if (!res.ok) {
-        setAuthError(res.error || 'No se pudo crear la cuenta.');
+        setAuthMessage(res.error || 'No se pudo enviar el código.');
         return;
       }
-      showToast(res.message || 'Cuenta creada correctamente.');
+      setAuthMessage('', res.message);
+      document.getElementById('portal-set-password-form').classList.remove('hidden');
+      const localBox = document.getElementById('local-demo-code-banner');
+      if (res.local_demo_code) {
+        document.getElementById('local-demo-code-value').textContent = res.local_demo_code;
+        document.getElementById('act-code').value = res.local_demo_code;
+        localBox.classList.remove('hidden');
+      } else {
+        localBox.classList.add('hidden');
+      }
+    });
+
+    // Paso 2 Activación: Validar código y fijar contraseña
+    document.getElementById('portal-set-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setAuthMessage('', '');
+      const res = await api('set_password', {
+        method: 'POST',
+        body: {
+          email: document.getElementById('act-email').value.trim(),
+          code: document.getElementById('act-code').value.trim(),
+          password: document.getElementById('act-password').value,
+        },
+      });
+      if (!res.ok) {
+        setAuthMessage(res.error || 'Código incorrecto.');
+        return;
+      }
+      showToast(res.message);
       await enterDashboard(res.user);
     });
 
     // Logout
     document.getElementById('btn-logout').addEventListener('click', async () => {
-      await apiRequest('logout', { method: 'POST' });
+      await api('logout', { method: 'POST' });
       state.user = null;
-      state.records = [];
       showView('auth');
       switchAuthTab('login');
       showToast('Sesión cerrada.');
     });
 
-    // Botones Nuevo Registro y Perfil
-    document.getElementById('btn-new-record').addEventListener('click', openCreateModal);
-    document.getElementById('btn-empty-new-record').addEventListener('click', openCreateModal);
-    document.getElementById('btn-open-profile').addEventListener('click', openProfileModal);
+    // Campana de Notificaciones
+    const bellBtn = document.getElementById('btn-notif-bell');
+    const dropdown = document.getElementById('notif-dropdown');
+    bellBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!dropdown.contains(e.target) && e.target !== bellBtn) {
+        dropdown.classList.add('hidden');
+      }
+    });
+    document.getElementById('btn-mark-all-read').addEventListener('click', async () => {
+      await api('mark_notifications_read', { method: 'POST', body: {} });
+      await loadNotifications();
+      showToast('Notificaciones marcadas como leídas.');
+    });
+    document.getElementById('notif-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-notif-id]');
+      if (!btn) return;
+      const notifId = Number(btn.getAttribute('data-notif-id'));
+      const docId = Number(btn.getAttribute('data-notif-doc'));
+      await api('mark_notifications_read', { method: 'POST', body: { id: notifId } });
+      dropdown.classList.add('hidden');
+      await loadNotifications();
+      if (docId) {
+        switchAdminTab('documents');
+        openPdfViewer(docId);
+      }
+    });
 
-    // Filtros
+    // Filtros de documentos
+    document.getElementById('doc-type-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-doc-type]');
+      if (!btn) return;
+      state.activeDocType = btn.getAttribute('data-doc-type');
+      document.querySelectorAll('#doc-type-pills button').forEach((b) => {
+        const active = b === btn;
+        b.className = active
+          ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer'
+          : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer';
+      });
+      loadDocuments();
+    });
+
     let searchTimer = null;
     document.getElementById('filter-search').addEventListener('input', () => {
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(loadRecords, 200);
+      searchTimer = setTimeout(loadDocuments, 220);
     });
-    ['filter-category', 'filter-sede', 'filter-status'].forEach((id) => {
-      document.getElementById(id).addEventListener('change', loadRecords);
+    ['filter-year', 'filter-month', 'filter-sede', 'filter-status', 'filter-client'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', loadDocuments);
     });
     document.getElementById('btn-reset-filters').addEventListener('click', () => {
+      state.activeDocType = 'all';
+      document.querySelectorAll('#doc-type-pills button').forEach((b) => {
+        const active = b.getAttribute('data-doc-type') === 'all';
+        b.className = active
+          ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer'
+          : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer';
+      });
       document.getElementById('filter-search').value = '';
-      document.getElementById('filter-category').value = 'all';
+      document.getElementById('filter-year').value = 'all';
+      document.getElementById('filter-month').value = 'all';
       document.getElementById('filter-sede').value = 'all';
       document.getElementById('filter-status').value = 'all';
-      loadRecords();
+      document.getElementById('filter-client').value = '0';
+      loadDocuments();
     });
 
-    // Delegación de botones Ver / Editar / Eliminar en tabla y cards
-    ['records-table-body', 'records-mobile-list'].forEach((containerId) => {
-      document.getElementById(containerId).addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-action]');
-        if (!btn) return;
-        const action = btn.getAttribute('data-action');
-        const id = btn.getAttribute('data-id');
-        if (action === 'view') openDetailModal(id);
-        if (action === 'edit') openEditModal(id);
-        if (action === 'delete') openDeleteModal(id);
-      });
+    // Acciones en tarjetas de documentos
+    document.getElementById('documents-grouped-container').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-doc-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-doc-action');
+      const id = btn.getAttribute('data-id');
+      if (action === 'view') openPdfViewer(id);
+      if (action === 'accept') acceptQuote(id);
+      if (action === 'inquiry') openInquiryModal(id);
+      if (action === 'edit') openAdminDocModal(id);
+      if (action === 'delete') {
+        const doc = state.documents.find((d) => Number(d.id) === Number(id));
+        state.deletingDocId = Number(id);
+        document.getElementById('delete-modal-desc').textContent = doc
+          ? `Se eliminará permanentemente ${doc.doc_type} ${doc.doc_number} ("${doc.title}") y su archivo PDF.`
+          : 'Esta acción no se puede deshacer.';
+        openModal('delete-modal');
+      }
     });
 
-    // Guardar registro (Create / Update)
-    document.getElementById('record-form').addEventListener('submit', async (e) => {
+    // Botones dentro del Visor PDF
+    document.getElementById('pdf-modal-accept-btn').addEventListener('click', () => {
+      if (state.viewingDoc) acceptQuote(state.viewingDoc.id);
+    });
+    document.getElementById('pdf-modal-inquiry-btn').addEventListener('click', () => {
+      if (state.viewingDoc) {
+        const id = state.viewingDoc.id;
+        closeModal('pdf-viewer-modal');
+        openInquiryModal(id);
+      }
+    });
+
+    // Enviar consulta de cliente
+    document.getElementById('inquiry-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const errBox = document.getElementById('record-form-error');
-      errBox.classList.add('hidden');
-
-      const payload = {
-        id: state.editingId || undefined,
-        title: document.getElementById('rec-title').value.trim(),
-        category: document.getElementById('rec-category').value,
-        sede: document.getElementById('rec-sede').value,
-        status: document.getElementById('rec-status').value,
-        estimated_amount: document.getElementById('rec-amount').value || 0,
-        target_date: document.getElementById('rec-date').value,
-        address: document.getElementById('rec-address').value.trim(),
-        materials: document.getElementById('rec-materials').value.trim(),
-        notes: document.getElementById('rec-notes').value.trim(),
-      };
-
-      const action = state.editingId ? 'update' : 'create';
-      const res = await apiRequest(action, { method: 'POST', body: payload });
+      const err = document.getElementById('inquiry-error');
+      err.classList.add('hidden');
+      const res = await api('send_inquiry', {
+        method: 'POST',
+        body: {
+          document_id: Number(document.getElementById('inq-doc-id').value),
+          message: document.getElementById('inq-message').value.trim(),
+        },
+      });
       if (!res.ok) {
-        errBox.textContent = res.error || 'Revisa los datos introducidos.';
-        errBox.classList.remove('hidden');
+        err.textContent = res.error;
+        err.classList.remove('hidden');
         return;
       }
-
-      closeModal('record-modal');
-      showToast(res.message || 'Registro guardado.');
-      await loadRecords();
+      closeModal('inquiry-modal');
+      showToast(res.message);
     });
 
-    // Confirmar eliminación
-    document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
-      if (!state.deletingId) return;
-      const res = await apiRequest('delete', { method: 'POST', body: { id: state.deletingId } });
-      closeModal('delete-modal');
-      state.deletingId = null;
-      if (!res.ok) {
-        showToast(res.error || 'No se pudo eliminar el registro.', 'error');
-        return;
-      }
-      showToast(res.message || 'Registro eliminado.');
-      await loadRecords();
+    // Perfil y Preferencia de Avisos Email
+    document.getElementById('btn-open-profile').addEventListener('click', () => {
+      if (!state.user) return;
+      document.getElementById('prof-name').value = state.user.name || '';
+      document.getElementById('prof-company').value = state.user.company || '';
+      document.getElementById('prof-phone').value = state.user.phone || '';
+      document.getElementById('prof-email-notif').checked = !!state.user.email_notifications;
+      document.getElementById('prof-password').value = '';
+      document.getElementById('profile-error').classList.add('hidden');
+      openModal('profile-modal');
     });
-
-    // Detalle -> Imprimir / Editar
-    document.getElementById('btn-detail-print').addEventListener('click', () => window.print());
-    document.getElementById('btn-detail-edit').addEventListener('click', () => {
-      if (!state.viewingRecord) return;
-      const id = state.viewingRecord.id;
-      closeModal('detail-modal');
-      openEditModal(id);
-    });
-
-    // Guardar perfil
     document.getElementById('profile-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const errBox = document.getElementById('profile-form-error');
-      errBox.classList.add('hidden');
-
-      const res = await apiRequest('profile', {
+      const err = document.getElementById('profile-error');
+      err.classList.add('hidden');
+      const res = await api('profile', {
         method: 'POST',
         body: {
           name: document.getElementById('prof-name').value.trim(),
           company: document.getElementById('prof-company').value.trim(),
           phone: document.getElementById('prof-phone').value.trim(),
+          email_notifications: document.getElementById('prof-email-notif').checked,
           new_password: document.getElementById('prof-password').value,
         },
       });
       if (!res.ok) {
-        errBox.textContent = res.error || 'No se pudo actualizar el perfil.';
-        errBox.classList.remove('hidden');
+        err.textContent = res.error;
+        err.classList.remove('hidden');
         return;
       }
       state.user = res.user;
-      renderUserHeader();
+      document.getElementById('dash-user-name').textContent = state.user.name;
+      document.getElementById('dash-user-company').textContent = state.user.company || 'Cuenta Particular';
       closeModal('profile-modal');
-      showToast(res.message || 'Perfil actualizado.');
+      showToast(res.message);
     });
 
-    // Cerrar modales
+    // Admin tabs & subida PDF
+    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchAdminTab(btn.getAttribute('data-admin-tab')));
+    });
+    document.getElementById('btn-admin-upload').addEventListener('click', () => openAdminDocModal(null));
+    document.querySelectorAll('input[name="client_mode"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const isNew = document.querySelector('input[name="client_mode"]:checked').value === 'new';
+        document.getElementById('adoc-existing-client-box').classList.toggle('hidden', isNew);
+        document.getElementById('adoc-new-client-box').classList.toggle('hidden', !isNew);
+      });
+    });
+
+    document.getElementById('admin-doc-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('admin-doc-error');
+      err.classList.add('hidden');
+      const formData = new FormData(e.target);
+      const action = state.editingDocId ? 'admin_update_document' : 'admin_create_document';
+      const res = await api(action, { method: 'POST', formData });
+      if (!res.ok) {
+        err.textContent = res.error || 'Error al guardar documento.';
+        err.classList.remove('hidden');
+        return;
+      }
+      closeModal('admin-doc-modal');
+      showToast(res.message);
+      await Promise.all([loadDocuments(), loadAdminClients()]);
+    });
+
+    document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
+      if (!state.deletingDocId) return;
+      const res = await api('admin_delete_document', { method: 'POST', body: { id: state.deletingDocId } });
+      closeModal('delete-modal');
+      state.deletingDocId = null;
+      if (!res.ok) {
+        showToast(res.error || 'Error al eliminar.', 'error');
+        return;
+      }
+      showToast(res.message);
+      await Promise.all([loadDocuments(), loadAdminClients()]);
+    });
+
+    document.getElementById('admin-inquiries-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-resolve-inquiry]');
+      if (!btn) return;
+      const res = await api('admin_resolve_inquiry', { method: 'POST', body: { id: Number(btn.getAttribute('data-resolve-inquiry')) } });
+      if (res.ok) {
+        showToast(res.message);
+        loadAdminInquiries();
+      }
+    });
+
+    // Cierre de modales
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['record-modal', 'detail-modal', 'delete-modal', 'profile-modal'].forEach(closeModal);
+        ['pdf-viewer-modal', 'admin-doc-modal', 'inquiry-modal', 'profile-modal', 'delete-modal'].forEach(closeModal);
       }
     });
   }
 
   async function init() {
     bindEvents();
-    const res = await apiRequest('me');
+    const res = await api('me');
     if (res.ok && res.authenticated && res.user) {
       await enterDashboard(res.user);
     } else {
