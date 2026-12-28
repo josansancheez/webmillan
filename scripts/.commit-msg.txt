@@ -1,1 +1,1 @@
-feat: dividir domicilio en Direccion (calle y numero), codigo postal, poblacion, provincia y pais en todo el Portal de Clientes
+feat: añadir desplegables en cascada de Pais (todos los paises, por defecto España), Provincias de España y Poblaciones (Ceuta, Melilla, Gibraltar)

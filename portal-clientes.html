@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228213415" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228213415" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228213415" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228213415" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228214144" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228214144" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261228214144" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228214144" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228213415" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261228214144" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -941,20 +941,24 @@
               <input id="adoc-new-street" name="new_client_street" type="text" placeholder="Ej. Camino Coto de la Isleta, 15" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
             </div>
             <div>
+              <label for="adoc-new-country" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">País *</label>
+              <select id="adoc-new-country" name="new_client_country" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+            </div>
+            <div>
               <label for="adoc-new-postal" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Código postal *</label>
               <input id="adoc-new-postal" name="new_client_postal_code" type="text" placeholder="Ej. 11130" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-mono" />
             </div>
             <div>
-              <label for="adoc-new-city" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Población *</label>
-              <input id="adoc-new-city" name="new_client_city" type="text" placeholder="Ej. Chiclana de la Frontera" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <label for="adoc-new-province-select" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Provincia *</label>
+              <select id="adoc-new-province-select" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+              <input id="adoc-new-province-text" type="text" placeholder="Provincia / Región" class="hidden w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <input id="adoc-new-province" name="new_client_province" type="hidden" value="" />
             </div>
             <div>
-              <label for="adoc-new-province" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Provincia *</label>
-              <input id="adoc-new-province" name="new_client_province" type="text" placeholder="Ej. Cádiz" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
-            </div>
-            <div>
-              <label for="adoc-new-country" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">País *</label>
-              <input id="adoc-new-country" name="new_client_country" type="text" value="España" placeholder="España" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <label for="adoc-new-city-select" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Población *</label>
+              <select id="adoc-new-city-select" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+              <input id="adoc-new-city-text" type="text" placeholder="Población / Ciudad" class="hidden w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <input id="adoc-new-city" name="new_client_city" type="hidden" value="" />
             </div>
             <div>
               <label for="adoc-new-phone" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono (opcional)</label>
@@ -1262,20 +1266,24 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
+              <label for="prof-country" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">País *</label>
+              <select id="prof-country" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+            </div>
+            <div>
               <label for="prof-postal" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Código postal *</label>
               <input id="prof-postal" type="text" required class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-mono" />
             </div>
             <div>
-              <label for="prof-city" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Población *</label>
-              <input id="prof-city" type="text" required class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <label for="prof-province-select" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Provincia *</label>
+              <select id="prof-province-select" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+              <input id="prof-province-text" type="text" placeholder="Provincia / Región" class="hidden w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <input id="prof-province" type="hidden" value="" />
             </div>
             <div>
-              <label for="prof-province" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Provincia *</label>
-              <input id="prof-province" type="text" required class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
-            </div>
-            <div>
-              <label for="prof-country" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">País *</label>
-              <input id="prof-country" type="text" required value="España" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <label for="prof-city-select" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Población *</label>
+              <select id="prof-city-select" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+              <input id="prof-city-text" type="text" placeholder="Población / Ciudad" class="hidden w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <input id="prof-city" type="hidden" value="" />
             </div>
           </div>
         </div>
@@ -1362,20 +1370,24 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
+              <label for="acli-country" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">País *</label>
+              <select id="acli-country" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+            </div>
+            <div>
               <label for="acli-postal" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Código postal *</label>
               <input id="acli-postal" type="text" required placeholder="Ej. 11130" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-mono" />
             </div>
             <div>
-              <label for="acli-city" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Población *</label>
-              <input id="acli-city" type="text" required placeholder="Ej. Chiclana de la Frontera" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <label for="acli-province-select" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Provincia *</label>
+              <select id="acli-province-select" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+              <input id="acli-province-text" type="text" placeholder="Provincia / Región" class="hidden w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <input id="acli-province" type="hidden" value="" />
             </div>
             <div>
-              <label for="acli-province" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Provincia *</label>
-              <input id="acli-province" type="text" required placeholder="Ej. Cádiz" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
-            </div>
-            <div>
-              <label for="acli-country" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">País *</label>
-              <input id="acli-country" type="text" required value="España" placeholder="España" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <label for="acli-city-select" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Población *</label>
+              <select id="acli-city-select" class="w-full px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+              <input id="acli-city-text" type="text" placeholder="Población / Ciudad" class="hidden w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+              <input id="acli-city" type="hidden" value="" />
             </div>
           </div>
         </div>
@@ -1477,7 +1489,8 @@
     </div>
   </footer>
 
-  <!-- PDF.js + Tesseract.js (OCR automático en navegador para PDFs de imagen de Millán) -->
+  <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js -->
+  <script src="assets/js/geo-data.js?v=20261228213415"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="assets/js/portal.js?v=20261228010939"></script>

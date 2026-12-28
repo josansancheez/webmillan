@@ -46,6 +46,145 @@
     localStorage.setItem('millan_portal_theme', isDark ? 'dark' : 'light');
   }
 
+  // --------------------------------------------------------------------------
+  // Controlador de selectores en cascada: País -> Provincia -> Población
+  // - España: desplegable de 52 provincias + desplegable de poblaciones (Ceuta/Melilla -> mismo valor)
+  // - Gibraltar / Mónaco / Singapur / etc.: Provincia y Población -> mismo valor automáticamente
+  // - Resto de países: campos de texto libre para provincia y población
+  // --------------------------------------------------------------------------
+  const geoControllers = {};
+
+  function normalizeGeoText(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function createGeoController(prefix) {
+    const GEO = window.MILLAN_GEO || { COUNTRIES: ['España'], SINGLE_ENTITY_COUNTRIES: [], SPAIN_PROVINCES_CITIES: {} };
+    const countryEl = document.getElementById(`${prefix}-country`);
+    const provSel = document.getElementById(`${prefix}-province-select`);
+    const provTxt = document.getElementById(`${prefix}-province-text`);
+    const provHid = document.getElementById(`${prefix}-province`);
+    const citySel = document.getElementById(`${prefix}-city-select`);
+    const cityTxt = document.getElementById(`${prefix}-city-text`);
+    const cityHid = document.getElementById(`${prefix}-city`);
+    if (!countryEl || !provSel || !citySel) return null;
+
+    countryEl.innerHTML = GEO.COUNTRIES
+      .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+      .join('');
+    countryEl.value = 'España';
+
+    const provinces = Object.keys(GEO.SPAIN_PROVINCES_CITIES).sort((a, b) => a.localeCompare(b, 'es'));
+
+    function syncHidden() {
+      const country = countryEl.value || 'España';
+      const isSpain = country === 'España';
+      const isSingle = GEO.SINGLE_ENTITY_COUNTRIES.includes(country);
+      provHid.value = (isSpain || isSingle) ? provSel.value : provTxt.value.trim();
+      cityHid.value = (isSpain || isSingle) ? citySel.value : cityTxt.value.trim();
+    }
+
+    function populateCitiesForProvince(province, preferredCity = '') {
+      const cities = GEO.SPAIN_PROVINCES_CITIES[province] || [];
+      citySel.innerHTML = cities.length
+        ? cities.map((ct) => `<option value="${escapeHtml(ct)}">${escapeHtml(ct)}</option>`).join('')
+        : '<option value="">-- Selecciona población --</option>';
+
+      if (preferredCity) {
+        const normPref = normalizeGeoText(preferredCity);
+        const match = cities.find((ct) => {
+          const n = normalizeGeoText(ct);
+          return n === normPref || n.startsWith(normPref) || normPref.startsWith(n);
+        });
+        if (match) {
+          citySel.value = match;
+        } else {
+          const opt = document.createElement('option');
+          opt.value = preferredCity;
+          opt.textContent = preferredCity;
+          citySel.appendChild(opt);
+          citySel.value = preferredCity;
+        }
+      } else if (cities.length === 1) {
+        citySel.value = cities[0];
+      }
+      syncHidden();
+    }
+
+    function updateForCountry(preferredProvince = '', preferredCity = '') {
+      const country = countryEl.value || 'España';
+      const isSpain = country === 'España';
+      const isSingle = GEO.SINGLE_ENTITY_COUNTRIES.includes(country);
+
+      if (isSpain) {
+        provSel.classList.remove('hidden');
+        provTxt.classList.add('hidden');
+        citySel.classList.remove('hidden');
+        cityTxt.classList.add('hidden');
+
+        provSel.innerHTML = '<option value="">-- Selecciona provincia --</option>' +
+          provinces.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+
+        let selectedProv = 'Cádiz';
+        if (preferredProvince) {
+          const normP = normalizeGeoText(preferredProvince);
+          const matchP = provinces.find((p) => normalizeGeoText(p) === normP || normalizeGeoText(p).includes(normP));
+          if (matchP) selectedProv = matchP;
+        }
+        provSel.value = selectedProv;
+        populateCitiesForProvince(selectedProv, preferredCity);
+      } else if (isSingle) {
+        provSel.classList.remove('hidden');
+        provTxt.classList.add('hidden');
+        citySel.classList.remove('hidden');
+        cityTxt.classList.add('hidden');
+
+        provSel.innerHTML = `<option value="${escapeHtml(country)}">${escapeHtml(country)}</option>`;
+        provSel.value = country;
+        citySel.innerHTML = `<option value="${escapeHtml(country)}">${escapeHtml(country)}</option>`;
+        citySel.value = country;
+        syncHidden();
+      } else {
+        provSel.classList.add('hidden');
+        provTxt.classList.remove('hidden');
+        citySel.classList.add('hidden');
+        cityTxt.classList.remove('hidden');
+
+        provTxt.value = preferredProvince || '';
+        cityTxt.value = preferredCity || '';
+        syncHidden();
+      }
+    }
+
+    countryEl.addEventListener('change', () => updateForCountry('', ''));
+    provSel.addEventListener('change', () => populateCitiesForProvince(provSel.value, ''));
+    citySel.addEventListener('change', syncHidden);
+    provTxt.addEventListener('input', syncHidden);
+    cityTxt.addEventListener('input', syncHidden);
+
+    updateForCountry('Cádiz', 'Chiclana de la Frontera');
+
+    return {
+      setValues({ country = 'España', province = '', city = '' } = {}) {
+        const targetCountry = GEO.COUNTRIES.find((c) => normalizeGeoText(c) === normalizeGeoText(country)) || 'España';
+        countryEl.value = targetCountry;
+        updateForCountry(province, city);
+      },
+      getValues() {
+        syncHidden();
+        return {
+          country: countryEl.value || 'España',
+          province: provHid.value,
+          city: cityHid.value,
+        };
+      },
+    };
+  }
+
   function escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -870,9 +1009,11 @@
         if (parsed.nif) document.getElementById('adoc-new-cif').value = parsed.nif;
         if (parsed.street) document.getElementById('adoc-new-street').value = parsed.street;
         if (parsed.postalCode) document.getElementById('adoc-new-postal').value = parsed.postalCode;
-        if (parsed.city) document.getElementById('adoc-new-city').value = parsed.city;
-        if (parsed.province) document.getElementById('adoc-new-province').value = parsed.province;
-        document.getElementById('adoc-new-country').value = parsed.country || 'España';
+        geoControllers['adoc-new']?.setValues({
+          country: parsed.country || 'España',
+          province: parsed.province || 'Cádiz',
+          city: parsed.city || '',
+        });
         document.getElementById('adoc-new-type').value = parsed.clientType;
         detected.push(`Cliente nuevo precargado (${parsed.nif || parsed.clientName}) — falta solo el email`);
       }
@@ -1791,9 +1932,11 @@
       document.getElementById('prof-cif').value = state.user.cif || '';
       document.getElementById('prof-street').value = state.user.street || state.user.address || '';
       document.getElementById('prof-postal').value = state.user.postal_code || '';
-      document.getElementById('prof-city').value = state.user.city || '';
-      document.getElementById('prof-province').value = state.user.province || '';
-      document.getElementById('prof-country').value = state.user.country || 'España';
+      geoControllers.prof?.setValues({
+        country: state.user.country || 'España',
+        province: state.user.province || 'Cádiz',
+        city: state.user.city || '',
+      });
       document.getElementById('prof-phone').value = state.user.phone || '';
       document.getElementById('prof-email').value = state.user.email || '';
       document.getElementById('prof-email-notif').checked = !!state.user.email_notifications;
@@ -1807,15 +1950,16 @@
       e.preventDefault();
       const err = document.getElementById('profile-error');
       err.classList.add('hidden');
+      const geo = geoControllers.prof ? geoControllers.prof.getValues() : { country: 'España', province: '', city: '' };
       const res = await api('profile', {
         method: 'POST',
         body: {
           name: document.getElementById('prof-name').value.trim(),
           street: document.getElementById('prof-street').value.trim(),
           postal_code: document.getElementById('prof-postal').value.trim(),
-          city: document.getElementById('prof-city').value.trim(),
-          province: document.getElementById('prof-province').value.trim(),
-          country: document.getElementById('prof-country').value.trim(),
+          city: geo.city,
+          province: geo.province,
+          country: geo.country,
           phone: document.getElementById('prof-phone').value.trim(),
           email: document.getElementById('prof-email').value.trim(),
           email_notifications: document.getElementById('prof-email-notif').checked,
@@ -1855,7 +1999,7 @@
     document.getElementById('btn-admin-new-client').addEventListener('click', () => {
       document.getElementById('admin-client-form').reset();
       document.getElementById('acli-id').value = '';
-      document.getElementById('acli-country').value = 'España';
+      geoControllers.acli?.setValues({ country: 'España', province: 'Cádiz', city: 'Chiclana de la Frontera' });
       document.getElementById('admin-client-modal-title').textContent = 'Crear Nuevo Cliente';
       document.getElementById('admin-client-submit-btn').textContent = 'Crear Cliente';
       document.getElementById('admin-client-error').classList.add('hidden');
@@ -1883,9 +2027,11 @@
         document.getElementById('acli-cif').value = c.cif || '';
         document.getElementById('acli-street').value = c.street || c.address || '';
         document.getElementById('acli-postal').value = c.postal_code || '';
-        document.getElementById('acli-city').value = c.city || '';
-        document.getElementById('acli-province').value = c.province || '';
-        document.getElementById('acli-country').value = c.country || 'España';
+        geoControllers.acli?.setValues({
+          country: c.country || 'España',
+          province: c.province || 'Cádiz',
+          city: c.city || '',
+        });
         document.getElementById('acli-phone').value = c.phone || '';
         document.getElementById('acli-email').value = c.email || '';
         document.getElementById('acli-code').value = c.client_code || '';
@@ -1914,6 +2060,7 @@
       err.classList.add('hidden');
       const cid = Number(document.getElementById('acli-id').value || 0);
       const endpoint = cid > 0 ? 'admin_update_client' : 'admin_create_client';
+      const geo = geoControllers.acli ? geoControllers.acli.getValues() : { country: 'España', province: '', city: '' };
       const res = await api(endpoint, {
         method: 'POST',
         body: {
@@ -1922,9 +2069,9 @@
           cif: document.getElementById('acli-cif').value.trim(),
           street: document.getElementById('acli-street').value.trim(),
           postal_code: document.getElementById('acli-postal').value.trim(),
-          city: document.getElementById('acli-city').value.trim(),
-          province: document.getElementById('acli-province').value.trim(),
-          country: document.getElementById('acli-country').value.trim(),
+          city: geo.city,
+          province: geo.province,
+          country: geo.country,
           phone: document.getElementById('acli-phone').value.trim(),
           email: document.getElementById('acli-email').value.trim(),
           client_code: document.getElementById('acli-code').value.trim(),
@@ -2060,6 +2207,7 @@
 
     document.getElementById('admin-doc-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      geoControllers['adoc-new']?.getValues();
       const err = document.getElementById('admin-doc-error');
       err.classList.add('hidden');
       const formData = new FormData(e.target);
@@ -2136,6 +2284,9 @@
   }
 
   async function init() {
+    geoControllers.acli = createGeoController('acli');
+    geoControllers['adoc-new'] = createGeoController('adoc-new');
+    geoControllers.prof = createGeoController('prof');
     bindEvents();
 
     // Registrar Service Worker para instalación PWA
