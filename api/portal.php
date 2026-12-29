@@ -38,7 +38,19 @@ const PORTAL_BANK_IBAN    = 'ES00 0000 0000 0000 0000 0000'; // Sustituir por el
 const MAX_LOGIN_ATTEMPTS  = 5;
 const LOCKOUT_SECONDS     = 900; // 15 minutos
 
-const DOC_TYPES = ['Factura', 'Presupuesto', 'Albarán'];
+const DOC_TYPES = [
+    'Factura',
+    'Factura Proforma',
+    'Factura Rectificativa',
+    'Factura Simplificada',
+    'Presupuesto',
+    'Albarán',
+    'Pedido',
+    'Nota de Abono',
+    'Otro documento',
+];
+const INVOICE_DOC_TYPES = ['Factura', 'Factura Proforma', 'Factura Rectificativa', 'Factura Simplificada'];
+const PAYABLE_INVOICE_TYPES = ['Factura', 'Factura Proforma', 'Factura Simplificada'];
 const DOC_SEDES = ['Sede Exposición (N23)', 'Sede Almacén (N16)', 'Ambas Sedes'];
 const DOC_STATUSES = ['Pendiente', 'Pagada', 'Aceptado', 'Rechazado', 'Entregado', 'En revisión'];
 const CLIENT_TYPES = ['Profesional', 'Particular'];
@@ -943,9 +955,15 @@ function generateNextDocNumber(PDO $pdo, string $docType, string $docDate): stri
         $year = date('Y');
     }
     $prefix = match ($docType) {
-        'Presupuesto' => "PRE-{$year}-",
-        'Albarán'     => "ALB-{$year}-",
-        default       => "FAC-{$year}-",
+        'Factura Proforma'      => "PRO-{$year}-",
+        'Factura Rectificativa' => "REC-{$year}-",
+        'Factura Simplificada'  => "FSI-{$year}-",
+        'Presupuesto'           => "PRE-{$year}-",
+        'Albarán'               => "ALB-{$year}-",
+        'Pedido'                => "PED-{$year}-",
+        'Nota de Abono'         => "ABO-{$year}-",
+        'Otro documento'        => "DOC-{$year}-",
+        default                 => "FAC-{$year}-",
     };
 
     $stmt = $pdo->prepare('SELECT doc_number FROM documents WHERE doc_number LIKE ? ORDER BY id DESC LIMIT 1');
@@ -1282,7 +1300,11 @@ try {
             }
 
             $docType = cleanText($_GET['doc_type'] ?? '', 40);
-            if ($docType !== '' && $docType !== 'all') {
+            if ($docType === 'all_invoices') {
+                $placeholders = implode(',', array_fill(0, count(INVOICE_DOC_TYPES), '?'));
+                $where[] = "d.doc_type IN ({$placeholders})";
+                array_push($params, ...INVOICE_DOC_TYPES);
+            } elseif ($docType !== '' && $docType !== 'all') {
                 $where[] = 'd.doc_type = ?';
                 $params[] = $docType;
             }
@@ -1346,9 +1368,9 @@ try {
                 if (!empty($r['yr'])) {
                     $yearsMap[$r['yr']] = true;
                 }
-                if ($r['doc_type'] === 'Factura') {
+                if (in_array($r['doc_type'], INVOICE_DOC_TYPES, true)) {
                     $stats['facturas']++;
-                    if ($r['status'] === 'Pendiente') {
+                    if (in_array($r['doc_type'], PAYABLE_INVOICE_TYPES, true) && $r['status'] === 'Pendiente') {
                         $stats['pending_invoices_count']++;
                         $stats['pending_invoices_euros'] += (float) $r['amount'];
                     }
@@ -1483,8 +1505,12 @@ try {
                 $periodSlug = 'completo';
             }
 
-            $docType = cleanText($_GET['doc_type'] ?? 'Factura', 40);
-            if ($docType !== '' && $docType !== 'all' && in_array($docType, DOC_TYPES, true)) {
+            $docType = cleanText($_GET['doc_type'] ?? 'all_invoices', 40);
+            if ($docType === 'all_invoices') {
+                $placeholders = implode(',', array_fill(0, count(INVOICE_DOC_TYPES), '?'));
+                $where[] = "d.doc_type IN ({$placeholders})";
+                array_push($params, ...INVOICE_DOC_TYPES);
+            } elseif ($docType !== '' && $docType !== 'all' && in_array($docType, DOC_TYPES, true)) {
                 $where[] = 'd.doc_type = ?';
                 $params[] = $docType;
             }
@@ -1527,9 +1553,15 @@ try {
 
             foreach ($docs as $d) {
                 $folder = match ($d['doc_type']) {
-                    'Factura'     => 'Facturas',
-                    'Presupuesto' => 'Presupuestos',
-                    default       => 'Albaranes',
+                    'Factura'               => 'Facturas',
+                    'Factura Proforma'      => 'Facturas_Proforma',
+                    'Factura Rectificativa' => 'Facturas_Rectificativas',
+                    'Factura Simplificada'  => 'Facturas_Simplificadas',
+                    'Presupuesto'           => 'Presupuestos',
+                    'Albarán'               => 'Albaranes',
+                    'Pedido'                => 'Pedidos',
+                    'Nota de Abono'         => 'Notas_de_Abono',
+                    default                 => 'Otros_Documentos',
                 };
                 $basePdf = preg_replace('/[^A-Za-z0-9._-]/', '_', $d['original_name'] ?: ($d['doc_number'] . '.pdf'));
                 $entryPath = $folder . '/' . $basePdf;

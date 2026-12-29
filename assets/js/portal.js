@@ -260,9 +260,25 @@
   }
 
   function docTypeClasses(type) {
-    if (type === 'Factura') return 'bg-[#111111] text-white';
-    if (type === 'Presupuesto') return 'bg-amber-100 text-amber-900 border border-amber-200';
-    return 'bg-sky-100 text-sky-900 border border-sky-200';
+    switch (type) {
+      case 'Factura':
+        return 'bg-[#111111] text-white';
+      case 'Factura Proforma':
+        return 'bg-indigo-100 text-indigo-900 border border-indigo-200';
+      case 'Factura Rectificativa':
+      case 'Nota de Abono':
+        return 'bg-rose-100 text-rose-900 border border-rose-200';
+      case 'Factura Simplificada':
+        return 'bg-slate-800 text-white';
+      case 'Presupuesto':
+        return 'bg-amber-100 text-amber-900 border border-amber-200';
+      case 'Albarán':
+        return 'bg-sky-100 text-sky-900 border border-sky-200';
+      case 'Pedido':
+        return 'bg-purple-100 text-purple-900 border border-purple-200';
+      default:
+        return 'bg-zinc-200 text-zinc-800 border border-zinc-300';
+    }
   }
 
   function showToast(msg, type = 'success') {
@@ -675,7 +691,7 @@
                           Rechazar / Modificar
                         </button>
                       ` : ''}
-                      ${!isStaff && doc.doc_type === 'Factura' && doc.status === 'Pendiente' ? `
+                      ${!isStaff && ['Factura', 'Factura Proforma', 'Factura Simplificada'].includes(doc.doc_type) && doc.status === 'Pendiente' ? `
                         <button type="button" data-doc-action="bank" data-id="${doc.id}" class="px-3 py-2 rounded-xl text-xs font-extrabold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer">
                           Datos transferencia
                         </button>
@@ -926,12 +942,27 @@
       .map((l) => l.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
 
-    // 1. Tipo y Número de documento (ej. FACTURA: MC/2026-12.61)
-    const docMatch = pdfText.match(/\b(FACTURA|PRESUPUESTO|ALBAR[AÁ]N)\s*[:;]\s*([A-Z0-9\/._-]{4,30})/i);
+    // 1. Tipo y Número de documento (ej. FACTURA: MC/2026-12.61, FACTURA PROFORMA, RECTIFICATIVA, etc.)
+    const docMatch = pdfText.match(/\b(FACTURA\s+PROFORMA|FACTURA\s+RECTIFICATIVA|FACTURA\s+SIMPLIFICADA|NOTA\s+DE\s+ABONO|PROFORMA|RECTIFICATIVA|FACTURA|PRESUPUESTO|ALBAR[AÁ]N|PEDIDO)\s*[:;]\s*([A-Z0-9\/._-]{4,30})/i);
     if (docMatch) {
-      const rawT = docMatch[1].toUpperCase();
-      out.docType = rawT.startsWith('PRE') ? 'Presupuesto' : (rawT.startsWith('ALB') ? 'Albarán' : 'Factura');
+      const rawT = docMatch[1].replace(/\s+/g, ' ').toUpperCase();
+      if (rawT.includes('PROFORMA')) out.docType = 'Factura Proforma';
+      else if (rawT.includes('RECTIFICATIVA')) out.docType = 'Factura Rectificativa';
+      else if (rawT.includes('SIMPLIFICADA')) out.docType = 'Factura Simplificada';
+      else if (rawT.includes('ABONO')) out.docType = 'Nota de Abono';
+      else if (rawT.startsWith('PRE')) out.docType = 'Presupuesto';
+      else if (rawT.startsWith('ALB')) out.docType = 'Albarán';
+      else if (rawT.startsWith('PED')) out.docType = 'Pedido';
+      else out.docType = 'Factura';
       out.docNumber = docMatch[2].trim();
+    } else if (/\bFACTURA\s+PROFORMA\b/i.test(pdfText)) {
+      out.docType = 'Factura Proforma';
+    } else if (/\bFACTURA\s+RECTIFICATIVA\b/i.test(pdfText)) {
+      out.docType = 'Factura Rectificativa';
+    } else if (/\bFACTURA\s+SIMPLIFICADA\b/i.test(pdfText)) {
+      out.docType = 'Factura Simplificada';
+    } else if (/\bNOTA\s+DE\s+ABONO\b/i.test(pdfText)) {
+      out.docType = 'Nota de Abono';
     }
 
     // 2. Fecha (ej. FECHA: 28/12/2026)

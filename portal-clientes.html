@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229163010" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229163010" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229163010" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229163010" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229163139" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229163139" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229163139" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229163139" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229163010" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229163139" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -506,11 +506,16 @@
         <div class="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 shadow-sm mb-6 space-y-4">
           <!-- Pestañas rápidas por tipo de documento -->
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2" id="doc-type-pills">
-              <button type="button" data-doc-type="all" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer">Todos</button>
-              <button type="button" data-doc-type="Factura" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Facturas</button>
-              <button type="button" data-doc-type="Presupuesto" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Presupuestos</button>
-              <button type="button" data-doc-type="Albarán" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Albaranes</button>
+            <div class="flex flex-wrap items-center gap-1.5" id="doc-type-pills">
+              <button type="button" data-doc-type="all" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer">Todos</button>
+              <button type="button" data-doc-type="Factura" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Facturas</button>
+              <button type="button" data-doc-type="Factura Proforma" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Proformas</button>
+              <button type="button" data-doc-type="Factura Rectificativa" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Rectificativas</button>
+              <button type="button" data-doc-type="Presupuesto" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Presupuestos</button>
+              <button type="button" data-doc-type="Albarán" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Albaranes</button>
+              <button type="button" data-doc-type="Pedido" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Pedidos</button>
+              <button type="button" data-doc-type="Nota de Abono" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Abonos</button>
+              <button type="button" data-doc-type="Otro documento" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">Otros</button>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
               <span id="docs-count-label" class="text-xs font-bold text-[#52525B]">0 documentos</span>
@@ -1009,8 +1014,14 @@
             <label for="adoc-type" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Tipo *</label>
             <select id="adoc-type" name="doc_type" class="w-full px-3 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-semibold">
               <option value="Factura">Factura</option>
+              <option value="Factura Proforma">Factura Proforma</option>
+              <option value="Factura Rectificativa">Factura Rectificativa</option>
+              <option value="Factura Simplificada">Factura Simplificada</option>
               <option value="Presupuesto">Presupuesto</option>
               <option value="Albarán">Albarán</option>
+              <option value="Pedido">Pedido</option>
+              <option value="Nota de Abono">Nota de Abono</option>
+              <option value="Otro documento">Otro documento</option>
             </select>
           </div>
           <div>
@@ -1176,10 +1187,17 @@
         <div>
           <label for="zip-type" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Documentos a incluir</label>
           <select id="zip-type" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-semibold">
+            <option value="all_invoices">Todas las Facturas (normal, proforma, rectificativa...)</option>
+            <option value="all">Todos los documentos</option>
             <option value="Factura">Solo Facturas</option>
-            <option value="all">Todos (Facturas, Presupuestos y Albaranes)</option>
+            <option value="Factura Proforma">Solo Facturas Proforma</option>
+            <option value="Factura Rectificativa">Solo Facturas Rectificativas</option>
+            <option value="Factura Simplificada">Solo Facturas Simplificadas</option>
             <option value="Presupuesto">Solo Presupuestos</option>
             <option value="Albarán">Solo Albaranes</option>
+            <option value="Pedido">Solo Pedidos</option>
+            <option value="Nota de Abono">Solo Notas de Abono</option>
+            <option value="Otro documento">Solo Otros documentos</option>
           </select>
         </div>
         <div class="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2.5">
@@ -1606,10 +1624,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229163010"></script>
+  <script src="assets/js/geo-data.js?v=20261229163139"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229163010"></script>
-  <script src="assets/js/portal.js?v=20261229163010"></script>
+  <script src="assets/js/main.js?v=20261229163139"></script>
+  <script src="assets/js/portal.js?v=20261229163139"></script>
 </body>
 </html>

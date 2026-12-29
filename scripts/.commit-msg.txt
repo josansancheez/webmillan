@@ -1,1 +1,1 @@
-Reemplazar desplegables de cliente por modal buscador por CIF/DNI, nombre, código o email
+Ampliar tipos de documento (Factura Proforma, Rectificativa, Simplificada, Pedido, Nota de Abono y Otros)
