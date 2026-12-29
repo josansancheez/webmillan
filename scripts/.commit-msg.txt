@@ -1,1 +1,1 @@
-Destacar el número de documento en grande en tarjetas de cliente y mostrar el concepto como comentario debajo
+Añadir modal de confirmación antes de cerrar sesión

@@ -438,7 +438,7 @@
   const ALL_MODAL_IDS = [
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
     'admin-staff-password-modal', 'audit-retention-modal', 'broadcast-modal',
-    'resend-doc-modal', 'resend-doc-other-modal', 'trash-modal',
+    'resend-doc-modal', 'resend-doc-other-modal', 'trash-modal', 'logout-confirm-modal',
     'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
     'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
     'client-picker-modal',
@@ -2544,14 +2544,18 @@
       });
     });
 
-    // Logout
-    document.getElementById('btn-logout').addEventListener('click', (e) => {
+    // Logout con confirmación previa
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      openModal('logout-confirm-modal');
+    });
+    document.getElementById('btn-confirm-logout')?.addEventListener('click', (e) => {
       withActionLock('logout', e.currentTarget, async () => {
         await api('logout', { method: 'POST' });
+        closeModal('logout-confirm-modal');
         state.user = null;
         showView('auth');
         switchAuthTab('login');
-        showToast('Sesión cerrada.');
+        showToast('Sesión cerrada correctamente.');
       });
     });
 

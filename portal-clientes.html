@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229193331" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229193331" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229193331" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229193331" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229194011" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229194011" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229194011" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229194011" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229193331" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229194011" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -2158,6 +2158,18 @@
     </div>
   </div>
 
+  <!-- MODAL CONFIRMAR CIERRE DE SESIÓN -->
+  <div id="logout-confirm-modal" class="hidden fixed inset-0 z-[60] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="logout-confirm-title">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E5E7EB]">
+      <h3 id="logout-confirm-title" class="text-lg font-extrabold text-[#18181B] mb-1.5">¿Cerrar sesión?</h3>
+      <p class="text-sm text-[#52525B] mb-6">Tendrás que volver a introducir tu correo electrónico y contraseña para acceder de nuevo al Portal de Clientes.</p>
+      <div class="flex justify-end gap-2.5">
+        <button type="button" data-close-modal="logout-confirm-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>
+        <button id="btn-confirm-logout" type="button" class="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-700 text-white cursor-pointer">Sí, cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ALERTAS CENTRADAS DE VALIDACIÓN (ESTILO BOOTSTRAP) -->
   <div id="portal-toast-container" class="hidden fixed inset-0 z-[80] bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4" role="status" aria-live="polite"></div>
 
@@ -2176,10 +2188,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229193331"></script>
+  <script src="assets/js/geo-data.js?v=20261229194011"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229193331"></script>
-  <script src="assets/js/portal.js?v=20261229193331"></script>
+  <script src="assets/js/main.js?v=20261229194011"></script>
+  <script src="assets/js/portal.js?v=20261229194011"></script>
 </body>
 </html>
