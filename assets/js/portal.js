@@ -510,6 +510,24 @@
   // --------------------------------------------------------------------------
   // Notificaciones (Campana + Desplegable)
   // --------------------------------------------------------------------------
+  function syncNotifBubble() {
+    const bubble = document.getElementById('notif-ig-bubble');
+    const txt = document.getElementById('notif-ig-bubble-text');
+    const dropdown = document.getElementById('notif-dropdown');
+    if (!bubble || !txt) return;
+    const isDropdownOpen = dropdown && !dropdown.classList.contains('hidden');
+    if (state.unreadCount > 0 && !isDropdownOpen) {
+      txt.textContent = state.unreadCount === 1
+        ? '1 nueva'
+        : `${state.unreadCount} nuevas`;
+      const firstUnread = (state.notifications || []).find((n) => Number(n.is_read) === 0);
+      bubble.title = firstUnread ? `${firstUnread.title} — Clic para ver` : 'Clic para ver notificaciones';
+      bubble.classList.remove('hidden');
+    } else {
+      bubble.classList.add('hidden');
+    }
+  }
+
   async function loadNotifications() {
     const res = await api('notifications');
     if (!res.ok) return;
@@ -523,6 +541,7 @@
     } else {
       badge.classList.add('hidden');
     }
+    syncNotifBubble();
 
     const listEl = document.getElementById('notif-list');
     if (state.notifications.length === 0) {
@@ -2315,16 +2334,24 @@
       });
     });
 
-    // Campana de Notificaciones
+    // Campana de Notificaciones + Bocadillo estilo Instagram
     const bellBtn = document.getElementById('btn-notif-bell');
+    const igBubble = document.getElementById('notif-ig-bubble');
     const dropdown = document.getElementById('notif-dropdown');
     bellBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       dropdown.classList.toggle('hidden');
+      syncNotifBubble();
+    });
+    igBubble?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.classList.remove('hidden');
+      syncNotifBubble();
     });
     document.addEventListener('click', (e) => {
-      if (!dropdown.contains(e.target) && e.target !== bellBtn) {
+      if (!dropdown.contains(e.target) && !bellBtn.contains(e.target) && (!igBubble || !igBubble.contains(e.target))) {
         dropdown.classList.add('hidden');
+        syncNotifBubble();
       }
     });
     document.getElementById('btn-mark-all-read').addEventListener('click', (e) => {

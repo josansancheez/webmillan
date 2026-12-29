@@ -1,1 +1,1 @@
-Mostrar alertas de validación centradas y grandes estilo Bootstrap en lugar de toasts en la esquina
+Añadir bocadillo flotante estilo Instagram debajo de la campana mientras haya notificaciones sin leer
