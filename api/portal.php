@@ -15,8 +15,13 @@ declare(strict_types=1);
  * - Acciones del cliente: aceptar presupuestos y enviar consultas sobre cualquier documento.
  */
 
+ini_set('display_errors', '0');
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-    || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+    || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443)
+    || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
 
 session_name('MILLAN_PORTAL_SID');
 session_set_cookie_params([
@@ -95,8 +100,38 @@ function applySessionCookiePolicy(string $policy): void
 
 function isLocalhostEnv(): bool
 {
-    $host = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '';
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    if (!in_array($remote, ['127.0.0.1', '::1'], true)) {
+        return false;
+    }
+    $host = (string) ($_SERVER['SERVER_NAME'] ?? $_SERVER['HTTP_HOST'] ?? '');
     return str_contains($host, '127.0.0.1') || str_contains($host, 'localhost');
+}
+
+function getCsrfToken(): string
+{
+    if (empty($_SESSION['portal_csrf_token']) || !is_string($_SESSION['portal_csrf_token'])) {
+        $_SESSION['portal_csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['portal_csrf_token'];
+}
+
+function verifyCsrfIfAuthenticated(string $method, string $action): void
+{
+    if ($method !== 'POST') {
+        return;
+    }
+    if (in_array($action, ['login', 'request_password', 'set_password'], true)) {
+        return;
+    }
+    if (empty($_SESSION['portal_user_id'])) {
+        return;
+    }
+    $expected = (string) ($_SESSION['portal_csrf_token'] ?? '');
+    $provided = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? $_POST['_csrf'] ?? '');
+    if ($expected === '' || $provided === '' || !hash_equals($expected, $provided)) {
+        respond(['ok' => false, 'error' => 'Token de seguridad (CSRF) inválido o caducado. Recarga la página e inténtalo de nuevo.'], 403);
+    }
 }
 
 function respond(array $payload, int $status = 200): never
@@ -105,6 +140,8 @@ function respond(array $payload, int $status = 200): never
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
     header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
     http_response_code($status);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
@@ -533,10 +570,15 @@ function initSchemaAndSeed(PDO $pdo): void
             code_hash TEXT NOT NULL,
             expires_at TEXT NOT NULL,
             used INTEGER NOT NULL DEFAULT 0,
+            failed_attempts INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
     ");
+    $ptCols = array_column($pdo->query("PRAGMA table_info(password_tokens)")->fetchAll(), 'name');
+    if (!in_array('failed_attempts', $ptCols, true)) {
+        $pdo->exec("ALTER TABLE password_tokens ADD COLUMN failed_attempts INTEGER NOT NULL DEFAULT 0");
+    }
 
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS documents (
@@ -972,18 +1014,28 @@ function handleUploadedPdf(string $docNumber, array $docInfoForFallback, bool $r
         respond(['ok' => false, 'error' => 'El archivo PDF supera el límite máximo de 15 MB.'], 422);
     }
 
+    if (!is_uploaded_file($file['tmp_name'])) {
+        respond(['ok' => false, 'error' => 'Origen de archivo no válido.'], 422);
+    }
+
     $head = file_get_contents($file['tmp_name'], false, null, 0, 5);
     if ($head !== '%PDF-') {
         respond(['ok' => false, 'error' => 'El archivo seleccionado no es un PDF válido.'], 422);
+    }
+
+    if (class_exists('finfo')) {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = (string) $finfo->file($file['tmp_name']);
+        if (!in_array($mime, ['application/pdf', 'application/x-pdf'], true)) {
+            respond(['ok' => false, 'error' => 'El contenido del archivo no corresponde a un documento PDF válido.'], 422);
+        }
     }
 
     $safeName = preg_replace('/[^A-Za-z0-9_-]/', '_', $docNumber) . '_' . bin2hex(random_bytes(4)) . '.pdf';
     $dest = pdfStorageDir() . '/' . $safeName;
 
     if (!move_uploaded_file($file['tmp_name'], $dest)) {
-        if (!rename($file['tmp_name'], $dest)) {
-            respond(['ok' => false, 'error' => 'No se pudo guardar el archivo PDF en el servidor.'], 500);
-        }
+        respond(['ok' => false, 'error' => 'No se pudo guardar el archivo PDF en el servidor.'], 500);
     }
 
     $orig = cleanText(basename((string) $file['name']), 160);
@@ -1040,14 +1092,15 @@ try {
     $pdo = getDb();
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    verifyCsrfIfAuthenticated($method, (string) $action);
 
     switch ($action) {
         case 'health':
-            respond(['ok' => true, 'engine' => 'php-sqlite', 'localhost' => isLocalhostEnv()]);
+            respond(['ok' => true, 'engine' => 'php-sqlite', 'localhost' => isLocalhostEnv(), 'csrf_token' => getCsrfToken()]);
 
         case 'me':
             $user = getAuthenticatedUser($pdo);
-            respond(['ok' => true, 'authenticated' => $user !== null, 'user' => $user]);
+            respond(['ok' => true, 'authenticated' => $user !== null, 'user' => $user, 'csrf_token' => getCsrfToken()]);
 
         case 'login':
             if ($method !== 'POST') {
@@ -1105,10 +1158,11 @@ try {
 
             session_regenerate_id(true);
             $_SESSION['portal_user_id'] = (int) $user['id'];
+            $_SESSION['portal_csrf_token'] = bin2hex(random_bytes(32));
             applySessionCookiePolicy((string) ($user['session_timeout'] ?? '1w'));
             $authedUser = getAuthenticatedUser($pdo);
             logActivity($pdo, $authedUser, 'Inicio de sesión', 'Acceso correcto al portal');
-            respond(['ok' => true, 'user' => $authedUser, 'message' => 'Sesión iniciada correctamente.']);
+            respond(['ok' => true, 'user' => $authedUser, 'csrf_token' => getCsrfToken(), 'message' => 'Sesión iniciada correctamente.']);
 
         case 'request_password':
             if ($method !== 'POST') {
@@ -1129,6 +1183,16 @@ try {
                     'ok'    => false,
                     'error' => 'No encontramos ninguna cuenta con ese correo electrónico. Tu usuario se crea automáticamente al emitir tu primera factura en Millán Chiclana.',
                 ], 404);
+            }
+
+            // Cooldown anti-spam de 60 segundos en producción
+            if (!isLocalhostEnv()) {
+                $recentStmt = $pdo->prepare('SELECT created_at FROM password_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 1');
+                $recentStmt->execute([(int) $user['id']]);
+                $lastCreated = $recentStmt->fetchColumn();
+                if ($lastCreated && (time() - (strtotime((string) $lastCreated) ?: 0)) < 60) {
+                    respond(['ok' => false, 'error' => 'Ya enviamos un código hace menos de 1 minuto. Espera unos segundos antes de solicitar otro.'], 429);
+                }
             }
 
             // Invalidar códigos previos y generar código de 6 dígitos válido 30 minutos
@@ -1199,8 +1263,21 @@ try {
             $tStmt->execute([(int) $user['id']]);
             $tokenRow = $tStmt->fetch();
 
-            if (!$tokenRow || strtotime($tokenRow['expires_at']) < time() || !password_verify($code, $tokenRow['code_hash'])) {
+            if (!$tokenRow || strtotime($tokenRow['expires_at']) < time()) {
                 respond(['ok' => false, 'error' => 'El código es incorrecto o ha caducado. Solicita uno nuevo.'], 422);
+            }
+
+            if (!password_verify($code, $tokenRow['code_hash'])) {
+                $tries = ((int) ($tokenRow['failed_attempts'] ?? 0)) + 1;
+                if ($tries >= 5) {
+                    $pdo->prepare('UPDATE password_tokens SET failed_attempts = ?, used = 1 WHERE id = ?')
+                        ->execute([$tries, (int) $tokenRow['id']]);
+                    respond(['ok' => false, 'error' => 'Demasiados códigos incorrectos. El código ha sido invalidado por seguridad; solicita uno nuevo.'], 429);
+                }
+                $pdo->prepare('UPDATE password_tokens SET failed_attempts = ? WHERE id = ?')
+                    ->execute([$tries, (int) $tokenRow['id']]);
+                $rem = 5 - $tries;
+                respond(['ok' => false, 'error' => "El código es incorrecto. Te quedan {$rem} " . ($rem === 1 ? 'intento' : 'intentos') . '.'], 422);
             }
 
             $pdo->prepare('UPDATE password_tokens SET used = 1 WHERE id = ?')->execute([(int) $tokenRow['id']]);
@@ -1210,14 +1287,16 @@ try {
 
             session_regenerate_id(true);
             $_SESSION['portal_user_id'] = (int) $user['id'];
+            $_SESSION['portal_csrf_token'] = bin2hex(random_bytes(32));
             $authed = getAuthenticatedUser($pdo);
             applySessionCookiePolicy((string) ($authed['session_timeout'] ?? '1w'));
             logActivity($pdo, $authed, 'Contraseña activada', 'Aceptó RGPD y configuró su contraseña');
 
             respond([
-                'ok'      => true,
-                'user'    => $authed,
-                'message' => '¡Contraseña configurada correctamente! Bienvenido a tu Área de Cliente.',
+                'ok'         => true,
+                'user'       => $authed,
+                'csrf_token' => getCsrfToken(),
+                'message'    => '¡Contraseña configurada correctamente! Bienvenido a tu Área de Cliente.',
             ]);
 
         case 'logout':
@@ -1519,10 +1598,13 @@ try {
 
             $disposition = $inline ? 'inline' : 'attachment';
             $downloadName = preg_replace('/[^A-Za-z0-9._-]/', '_', $doc['original_name'] ?: ($doc['doc_number'] . '.pdf'));
+            $downloadName = str_replace(["\r", "\n", '"'], '', $downloadName ?: 'documento.pdf');
             header('Content-Type: application/pdf');
             header('Content-Disposition: ' . $disposition . '; filename="' . $downloadName . '"');
             header('Content-Length: ' . filesize($filePath));
             header('Cache-Control: private, max-age=0, must-revalidate');
+            header('X-Content-Type-Options: nosniff');
+            header('X-Frame-Options: SAMEORIGIN');
             readfile($filePath);
             exit;
 

@@ -12,6 +12,12 @@ ErrorDocument 404 /index.html
 # </IfModule>
 
 <IfModule mod_headers.c>
+  # Cabeceras de seguridad HTTP globales
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+
   # HTML, datos JSON y XML: no almacenar nunca copia obsoleta, consultar siempre al servidor
   <FilesMatch "\.(html|htm|json|xml)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate, max-age=0"
@@ -47,6 +53,11 @@ FileETag MTime Size
 
   # Excluir explícitamente scripts PHP de cualquier reescritura
   RewriteRule \.php$ - [L]
+
+  # Bloquear acceso HTTP directo a directorios/archivos internos y sensibles
+  RewriteRule ^(\.git|scripts|data)/ - [F,L]
+  RewriteRule ^(AGENTS\.md|\.env|package\.json|package-lock\.json)$ - [F,L]
+  RewriteRule \.(sqlite|sqlite3|db|log|bak|sql)$ - [F,L,NC]
 
   # Sitemaps y mapas del sitio para Google Search Console, Bing y rastreadores
   RewriteRule ^sitemap/?$ sitemap.xml [L]

@@ -7,6 +7,16 @@ $uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $root = dirname(__DIR__);
 $fullPath = $root . $uriPath;
 
+// 0. Bloquear acceso directo a directorios y archivos sensibles (emulando .htaccess en local)
+if (preg_match('#^/(\.git|data|scripts)(/|$)#i', $uriPath)
+    || preg_match('#^/(AGENTS\.md|\.env|package(-lock)?\.json)$#i', $uriPath)
+    || preg_match('#\.(sqlite|sqlite3|db|log|bak|sql)$#i', $uriPath)) {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo '403 Forbidden';
+    return true;
+}
+
 // 1. Si es un archivo real (PHP, CSS, JS, imagen, HTML...), servirlo normalmente
 if ($uriPath !== '/' && is_file($fullPath)) {
     return false;

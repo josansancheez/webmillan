@@ -1,1 +1,1 @@
-Añadir modal de confirmación antes de cerrar sesión
+Endurecimiento de seguridad: protección CSRF, bloqueo OTP fuerza bruta, fix isLocalhostEnv, validación MIME PDF y cabeceras HTTP

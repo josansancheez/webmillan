@@ -13,6 +13,7 @@
 
   const state = {
     user: null,
+    csrfToken: '',
     documents: [],
     clients: [],
     notifications: [],
@@ -413,7 +414,11 @@
 
   async function api(action, { method = 'GET', body = null, formData = null, query = {} } = {}) {
     const params = new URLSearchParams({ action, ...query });
-    const opts = { method, credentials: 'same-origin', headers: { Accept: 'application/json' } };
+    const headers = { Accept: 'application/json' };
+    if (method === 'POST' && state.csrfToken) {
+      headers['X-CSRF-Token'] = state.csrfToken;
+    }
+    const opts = { method, credentials: 'same-origin', headers };
     if (formData) {
       opts.body = formData;
     } else if (body !== null) {
@@ -422,7 +427,11 @@
     }
     try {
       const res = await fetch(`${API_URL}?${params.toString()}`, opts);
-      return await res.json();
+      const data = await res.json();
+      if (data && typeof data.csrf_token === 'string' && data.csrf_token) {
+        state.csrfToken = data.csrf_token;
+      }
+      return data;
     } catch (_) {
       return { ok: false, error: 'No se pudo conectar con el servidor PHP del portal. Asegúrate de acceder desde el servidor web (MAMP o localhost).' };
     }
