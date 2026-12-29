@@ -850,13 +850,13 @@
                     <div class="flex flex-wrap items-center gap-2">
                       ${isNew ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white">Nuevo</span>' : ''}
                       <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold ${docTypeClasses(doc.doc_type)}">${escapeHtml(doc.doc_type)}</span>
-                      <span class="text-xs font-extrabold text-[#111111] font-mono">${escapeHtml(doc.doc_number)}</span>
-                      <span class="text-xs text-[#71717A]">· ${escapeHtml(formatDate(doc.doc_date))}</span>
+                      <span class="text-xs font-semibold text-[#71717A]">${escapeHtml(formatDate(doc.doc_date))}</span>
                       ${doc.status ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${statusClasses(doc.status)}">${escapeHtml(doc.status)}</span>` : ''}
                       ${(() => { const due = getDueMeta(doc); return due ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${due.expired ? 'bg-red-50 text-red-700 border-red-200' : 'bg-zinc-100 text-zinc-700 border-zinc-200'}">${escapeHtml(due.label)}</span>` : ''; })()}
                     </div>
-                    <p class="text-sm sm:text-base font-extrabold text-[#18181B] leading-snug">${escapeHtml(doc.title || `${doc.doc_type} ${doc.doc_number}`)}</p>
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B]">
+                    <p class="text-base sm:text-lg font-extrabold font-mono text-[#111111] leading-snug">${escapeHtml(doc.doc_number)}</p>
+                    ${doc.title ? `<p class="text-xs sm:text-sm font-medium text-[#3F3F46] leading-snug">${escapeHtml(doc.title)}</p>` : ''}
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#71717A]">
                       <span>${escapeHtml(doc.sede)}</span>
                       ${isStaff ? `<span>· <strong class="text-[#18181B]">${escapeHtml(doc.client_name)}</strong> (${escapeHtml(doc.client_email)})</span>` : ''}
                       ${isStaff ? (Number(doc.is_seen_by_client) === 1

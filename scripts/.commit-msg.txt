@@ -1,1 +1,1 @@
-Añadir reenvío de documentos por email (3 botones + otro correo), exportar clientes CSV, vencimiento opcional y papelera 14 días
+Destacar el número de documento en grande en tarjetas de cliente y mostrar el concepto como comentario debajo
