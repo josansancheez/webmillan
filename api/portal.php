@@ -2595,6 +2595,92 @@ try {
             respond(['ok' => true, 'message' => 'Ajustes del portal guardados correctamente.']);
 
         // ====================================================================
+        // ENVÍO MASIVO DE AVISOS / MENSAJES (ADMIN Y EMPLEADO / COMERCIAL)
+        // ====================================================================
+        case 'admin_broadcast_message':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $staffActor = requireStaff($pdo);
+            $body = getJsonBody();
+
+            $audience = cleanText($body['audience'] ?? 'clients_all', 30);
+            $allowedAudiences = ['clients_all', 'clients_pro', 'clients_part', 'all_users'];
+            if (!in_array($audience, $allowedAudiences, true)) {
+                $audience = 'clients_all';
+            }
+            if ($audience === 'all_users' && $staffActor['role'] !== 'admin') {
+                $audience = 'clients_all';
+            }
+
+            $title = cleanText($body['title'] ?? '', 120);
+            $message = cleanText($body['message'] ?? '', 1000);
+            $sendEmail = !empty($body['send_email']);
+
+            if (mb_strlen($title) < 3) {
+                respond(['ok' => false, 'error' => 'El asunto del aviso debe tener al menos 3 caracteres.'], 422);
+            }
+            if (mb_strlen($message) < 5) {
+                respond(['ok' => false, 'error' => 'El mensaje debe tener al menos 5 caracteres.'], 422);
+            }
+
+            $whereSql = match ($audience) {
+                'clients_pro'  => "role = 'cliente' AND is_active = 1 AND client_type = 'Profesional'",
+                'clients_part' => "role = 'cliente' AND is_active = 1 AND client_type = 'Particular'",
+                'all_users'    => "role IN ('cliente', 'empleado') AND is_active = 1 AND id != " . (int) $staffActor['id'],
+                default        => "role = 'cliente' AND is_active = 1",
+            };
+
+            $recipients = $pdo->query("SELECT id, name, email, email_notifications FROM users WHERE {$whereSql}")->fetchAll();
+            if (count($recipients) === 0) {
+                respond(['ok' => false, 'error' => 'No hay destinatarios activos en el grupo seleccionado.'], 404);
+            }
+
+            $insNotif = $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, NULL, ?, ?, 0)');
+            $notifiedCount = 0;
+            $emailedCount = 0;
+
+            foreach ($recipients as $r) {
+                $insNotif->execute([(int) $r['id'], $title, $message]);
+                $notifiedCount++;
+
+                if ($sendEmail && (int) ($r['email_notifications'] ?? 0) === 1 && !empty($r['email'])) {
+                    $mailBody = "Hola {$r['name']},\n\n"
+                        . "{$message}\n\n"
+                        . "Puedes consultar tus documentos y avisos en el Portal de Clientes:\n"
+                        . "https://millanchiclana.com/portal-clientes\n\n"
+                        . "Un saludo,\nMillán Chiclana · Tel. 956 53 61 04";
+                    if (sendPortalEmail($r['email'], "{$title} — Millán Chiclana", $mailBody, $pdo)) {
+                        $emailedCount++;
+                    }
+                }
+            }
+
+            $audLabel = match ($audience) {
+                'clients_pro'  => 'Clientes Profesionales',
+                'clients_part' => 'Clientes Particulares',
+                'all_users'    => 'Todos los usuarios (Clientes y Empleados)',
+                default        => 'Todos los clientes',
+            };
+            logActivity(
+                $pdo,
+                $staffActor,
+                'Aviso masivo enviado',
+                "{$audLabel}: \"{$title}\" ({$notifiedCount} notificados" . ($sendEmail ? ", {$emailedCount} emails" : '') . ")"
+            );
+
+            $summaryMsg = "Aviso enviado correctamente a {$notifiedCount} " . ($notifiedCount === 1 ? 'usuario' : 'usuarios') . " en el portal.";
+            if ($sendEmail) {
+                $summaryMsg .= " También se enviaron {$emailedCount} correos electrónicos.";
+            }
+            respond([
+                'ok'             => true,
+                'notified_count' => $notifiedCount,
+                'emailed_count'  => $emailedCount,
+                'message'        => $summaryMsg,
+            ]);
+
+        // ====================================================================
         // PANEL DE EMPLEADOS (SOLO ADMINISTRADOR)
         // ====================================================================
         case 'admin_list_staff':

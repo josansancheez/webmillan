@@ -1,1 +1,1 @@
-Dirigir notificaciones de respuesta o consulta directamente a la pestaña de mensajes en lugar de abrir la factura
+Añadir envío masivo de avisos a clientes o usuarios desde Admin y Empleado con notificación y email opcional

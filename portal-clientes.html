@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229184907" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229184907" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229184907" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229184907" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229185849" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229185849" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229185849" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229185849" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229184907" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229185849" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -423,6 +423,10 @@
             <button id="btn-batch-upload" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#111111] bg-white hover:bg-[#F4F4F5] border-2 border-[#111111] transition-colors cursor-pointer">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
               <span>Subida Masiva (Lote)</span>
+            </button>
+            <button id="btn-open-broadcast" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#111111] bg-amber-50 hover:bg-amber-100 border border-amber-300 transition-colors cursor-pointer">
+              <svg class="w-4 h-4 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
+              <span>Aviso Masivo</span>
             </button>
             <button id="btn-open-profile" type="button" class="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-[#3F3F46] bg-[#EDEDEF] hover:bg-[#E4E4E7] border border-[#DCDCE0] transition-colors cursor-pointer">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -1985,6 +1989,67 @@
     </div>
   </div>
 
+  <!-- MODAL STAFF: ENVÍO MASIVO DE AVISO / COMUNICADO -->
+  <div id="broadcast-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="broadcast-modal-title">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="broadcast-modal-title" class="text-base font-extrabold">Enviar Aviso Masivo</h3>
+          <p class="text-xs text-gray-300">Llega al instante a la campana del portal (y por email si lo activas).</p>
+        </div>
+        <button type="button" data-close-modal="broadcast-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="broadcast-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1" novalidate>
+        <div id="broadcast-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+
+        <div>
+          <label for="bcast-audience" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Destinatarios <span class="text-red-600">*</span></label>
+          <select id="bcast-audience" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-semibold">
+            <option value="clients_all">Todos los clientes activos</option>
+            <option value="clients_pro">Solo clientes Profesionales / Empresas</option>
+            <option value="clients_part">Solo clientes Particulares</option>
+            <option value="all_users" id="bcast-opt-all-users">Todos los usuarios (Clientes y Empleados)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-extrabold uppercase text-[#71717A] mr-1">Plantillas:</span>
+          <button type="button" data-bcast-preset-title="Aviso de cierre por festivo" data-bcast-preset-msg="Les informamos de que nuestras instalaciones de Exposición y Almacén permanecerán cerradas el próximo festivo local en Chiclana. Disculpen las molestias." class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 cursor-pointer">Cierre festivo</button>
+          <button type="button" data-bcast-preset-title="Horario especial de atención" data-bcast-preset-msg="Les recordamos nuestro horario especial: de lunes a viernes de 08:00 a 14:30 h en Exposición y Almacén." class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-300 cursor-pointer">Horario especial</button>
+          <button type="button" data-bcast-preset-title="Cierre por vacaciones" data-bcast-preset-msg="Permaneceremos cerrados por vacaciones del XX al XX. Durante estos días podrás seguir consultando y descargando tus facturas y presupuestos en el Portal de Clientes." class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 cursor-pointer">Vacaciones</button>
+        </div>
+
+        <div>
+          <label for="bcast-title" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Asunto / Título <span class="text-red-600">*</span></label>
+          <input id="bcast-title" type="text" required maxlength="120" placeholder="Ej. Cierre por festivo local en Chiclana" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+        </div>
+
+        <div>
+          <label for="bcast-message" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Mensaje <span class="text-red-600">*</span></label>
+          <textarea id="bcast-message" rows="4" required maxlength="1000" placeholder="Escribe aquí el comunicado para los destinatarios..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm"></textarea>
+        </div>
+
+        <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] cursor-pointer">
+          <input id="bcast-send-email" type="checkbox" checked class="mt-1 w-4 h-4 accent-[#111111] cursor-pointer" />
+          <div>
+            <span class="block text-sm font-extrabold text-[#18181B]">Enviar también por correo electrónico</span>
+            <span class="block text-xs text-[#52525B] mt-0.5">Además de la notificación en la campana del portal, se enviará un email a quienes tengan los avisos activados.</span>
+          </div>
+        </label>
+
+        <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
+          <p class="text-[11px] text-[#71717A]"><span class="text-red-600 font-extrabold">*</span> Obligatorio</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" data-close-modal="broadcast-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Enviar Aviso Masivo</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ALERTAS CENTRADAS DE VALIDACIÓN (ESTILO BOOTSTRAP) -->
   <div id="portal-toast-container" class="hidden fixed inset-0 z-[80] bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4" role="status" aria-live="polite"></div>
 
@@ -2003,10 +2068,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229184907"></script>
+  <script src="assets/js/geo-data.js?v=20261229185849"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229184907"></script>
-  <script src="assets/js/portal.js?v=20261229184907"></script>
+  <script src="assets/js/main.js?v=20261229185849"></script>
+  <script src="assets/js/portal.js?v=20261229185849"></script>
 </body>
 </html>

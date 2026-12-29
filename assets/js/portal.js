@@ -422,9 +422,10 @@
 
   const ALL_MODAL_IDS = [
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
-    'admin-staff-password-modal', 'audit-retention-modal', 'batch-upload-modal', 'zip-modal',
-    'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal', 'profile-modal',
-    'change-password-modal', 'delete-modal', 'client-picker-modal',
+    'admin-staff-password-modal', 'audit-retention-modal', 'broadcast-modal',
+    'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
+    'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
+    'client-picker-modal',
   ];
 
   let lockedScrollY = 0;
@@ -2238,6 +2239,7 @@
 
     document.getElementById('btn-admin-upload').classList.toggle('hidden', !isStaff);
     document.getElementById('btn-batch-upload').classList.toggle('hidden', !isStaff);
+    document.getElementById('btn-open-broadcast')?.classList.toggle('hidden', !isStaff);
     document.getElementById('admin-tabs-bar').classList.toggle('hidden', !isStaff);
     document.getElementById('admin-exec-summary').classList.toggle('hidden', !isStaff);
     document.getElementById('client-kpis-row').classList.toggle('hidden', isStaff);
@@ -2476,6 +2478,11 @@
           switchClientTab('documents');
         }
         openPdfViewer(docId);
+      } else {
+        const notifObj = (state.notifications || []).find((n) => Number(n.id) === notifId);
+        if (notifObj) {
+          showToast(`${notifObj.title}: ${notifObj.message}`, 'success');
+        }
       }
     });
 
@@ -3390,6 +3397,59 @@
     document.getElementById('btn-download-backup')?.addEventListener('click', () => {
       showToast('Generando copia de seguridad completa (.ZIP)...');
       window.location.href = `${API_URL}?action=admin_download_backup`;
+    });
+
+    // Envío Masivo de Avisos (Admin y Empleado / Comercial)
+    document.getElementById('btn-open-broadcast')?.addEventListener('click', () => {
+      document.getElementById('broadcast-form').reset();
+      document.getElementById('broadcast-error').classList.add('hidden');
+      document.getElementById('bcast-send-email').checked = true;
+      const allOpt = document.getElementById('bcast-opt-all-users');
+      if (allOpt) allOpt.hidden = !isAdminUser();
+      openModal('broadcast-modal');
+      setTimeout(() => document.getElementById('bcast-title').focus(), 40);
+    });
+    document.querySelectorAll('[data-bcast-preset-title]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('bcast-title').value = btn.getAttribute('data-bcast-preset-title') || '';
+        document.getElementById('bcast-message').value = btn.getAttribute('data-bcast-preset-msg') || '';
+        document.getElementById('bcast-message').focus();
+      });
+    });
+    document.getElementById('broadcast-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      withActionLock('send_broadcast', e.currentTarget, async () => {
+        const err = document.getElementById('broadcast-error');
+        err.classList.add('hidden');
+        const title = document.getElementById('bcast-title').value.trim();
+        const message = document.getElementById('bcast-message').value.trim();
+        if (title.length < 3) {
+          err.textContent = 'El asunto debe tener al menos 3 caracteres.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (message.length < 5) {
+          err.textContent = 'El mensaje debe tener al menos 5 caracteres.';
+          err.classList.remove('hidden');
+          return;
+        }
+        const res = await api('admin_broadcast_message', {
+          method: 'POST',
+          body: {
+            audience: document.getElementById('bcast-audience').value,
+            title,
+            message,
+            send_email: document.getElementById('bcast-send-email').checked,
+          },
+        });
+        if (!res.ok) {
+          err.textContent = res.error || 'No se pudo enviar el aviso masivo.';
+          err.classList.remove('hidden');
+          return;
+        }
+        closeModal('broadcast-modal');
+        showToast(res.message);
+      });
     });
 
     // Paginación de Auditoría
