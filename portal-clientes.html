@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229171937" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229171937" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229171937" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229171937" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229173014" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229173014" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229173014" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229173014" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229171937" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229173014" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -1807,10 +1807,18 @@
             <option value="Sede Almacén (N16)">Sede Almacén (N16)</option>
           </select>
         </div>
-        <div>
-          <label for="astaff-password" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Contraseña <span id="astaff-pass-req" class="text-red-600">*</span></label>
+        <div id="astaff-create-pass-box">
+          <label for="astaff-password" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Contraseña inicial <span class="text-red-600">*</span></label>
           <input id="astaff-password" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
-          <p id="astaff-pass-hint" class="hidden text-[11px] text-[#71717A] mt-1">Déjalo vacío para mantener la contraseña actual del empleado.</p>
+        </div>
+        <div id="astaff-edit-pass-box" class="hidden p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="block text-xs font-extrabold uppercase text-[#3F3F46]">Seguridad de la cuenta</span>
+            <span class="block text-[11px] text-[#71717A] mt-0.5">Actualiza la contraseña de acceso de este empleado.</span>
+          </div>
+          <button id="btn-open-staff-change-password" type="button" class="px-4 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB] transition-colors cursor-pointer">
+            Cambiar contraseña
+          </button>
         </div>
         <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] cursor-pointer">
           <input id="astaff-can-stats" type="checkbox" class="mt-1 w-4 h-4 accent-[#111111] cursor-pointer" />
@@ -1824,6 +1832,45 @@
           <div class="flex items-center gap-2.5">
             <button type="button" data-close-modal="admin-staff-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
             <button id="admin-staff-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Guardar Empleado</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SOLO ADMIN: CAMBIAR CONTRASEÑA DE EMPLEADO -->
+  <div id="admin-staff-password-modal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="staff-chg-pass-title">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <div>
+          <h3 id="staff-chg-pass-title" class="text-base font-extrabold">Cambiar contraseña</h3>
+          <p id="staff-chg-pass-sub" class="text-xs text-gray-300"></p>
+        </div>
+        <button type="button" data-close-modal="admin-staff-password-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="staff-chg-pass-form" class="p-6 space-y-4" novalidate>
+        <div id="staff-chg-pass-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+        <div>
+          <label for="staff-chg-new-pass" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Nueva contraseña <span class="text-red-600">*</span></label>
+          <div class="relative">
+            <input id="staff-chg-new-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 pr-14 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+            <button type="button" data-toggle-password="staff-chg-new-pass" class="absolute inset-y-0 right-0 px-3 text-xs font-bold text-[#52525B] hover:text-[#111111] cursor-pointer">Ver</button>
+          </div>
+        </div>
+        <div>
+          <label for="staff-chg-confirm-pass" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Confirmar nueva contraseña <span class="text-red-600">*</span></label>
+          <div class="relative">
+            <input id="staff-chg-confirm-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Repite la nueva contraseña" class="w-full px-3.5 py-2.5 pr-14 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+            <button type="button" data-toggle-password="staff-chg-confirm-pass" class="absolute inset-y-0 right-0 px-3 text-xs font-bold text-[#52525B] hover:text-[#111111] cursor-pointer">Ver</button>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
+          <p class="text-[11px] text-[#71717A]"><span class="text-red-600 font-extrabold">*</span> Obligatorio</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" data-close-modal="admin-staff-password-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Cambiar contraseña</button>
           </div>
         </div>
       </form>
@@ -1848,10 +1895,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229171937"></script>
+  <script src="assets/js/geo-data.js?v=20261229173014"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229171937"></script>
-  <script src="assets/js/portal.js?v=20261229171937"></script>
+  <script src="assets/js/main.js?v=20261229173014"></script>
+  <script src="assets/js/portal.js?v=20261229173014"></script>
 </body>
 </html>

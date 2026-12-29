@@ -2606,6 +2606,37 @@ try {
             logActivity($pdo, $adminActor, 'Empleado editado', "{$name} ({$email})");
             respond(['ok' => true, 'message' => 'Datos del empleado actualizados correctamente.']);
 
+        case 'admin_change_staff_password':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $sid = (int) ($body['id'] ?? 0);
+            $newPass = (string) ($body['new_password'] ?? '');
+            $confirmPass = (string) ($body['confirm_password'] ?? '');
+
+            if ($sid <= 0) {
+                respond(['ok' => false, 'error' => 'Empleado no válido.'], 422);
+            }
+            if (strlen($newPass) < 6) {
+                respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
+            }
+            if ($newPass !== $confirmPass) {
+                respond(['ok' => false, 'error' => 'La nueva contraseña y su confirmación no coinciden.'], 422);
+            }
+            $st = $pdo->prepare("SELECT id, name, email FROM users WHERE id = ? AND role = 'empleado'");
+            $st->execute([$sid]);
+            $emp = $st->fetch();
+            if (!$emp) {
+                respond(['ok' => false, 'error' => 'Empleado no encontrado.'], 404);
+            }
+
+            $pdo->prepare("UPDATE users SET password_hash = ?, password_set = 1, failed_login_attempts = 0, locked_until = '' WHERE id = ? AND role = 'empleado'")
+                ->execute([password_hash($newPass, PASSWORD_DEFAULT), $sid]);
+            logActivity($pdo, $adminActor, 'Contraseña de empleado cambiada', "{$emp['name']} ({$emp['email']})");
+            respond(['ok' => true, 'message' => "Contraseña de \"{$emp['name']}\" actualizada correctamente."]);
+
         case 'admin_toggle_staff':
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);

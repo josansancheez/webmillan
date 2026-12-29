@@ -1,1 +1,1 @@
-Añadir panel de empleados, notas internas, avisos globales rápidos, backup ZIP, enlace directo opcional, detección duplicados en vivo y estadísticas
+Añadir modal independiente para cambiar contraseña de empleado con nueva contraseña y confirmación

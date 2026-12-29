@@ -361,9 +361,9 @@
 
   const ALL_MODAL_IDS = [
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
-    'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
-    'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
-    'client-picker-modal',
+    'admin-staff-password-modal', 'batch-upload-modal', 'zip-modal', 'reject-quote-modal',
+    'bank-transfer-modal', 'inquiry-modal', 'profile-modal', 'change-password-modal',
+    'delete-modal', 'client-picker-modal',
   ];
 
   let lockedScrollY = 0;
@@ -1850,16 +1850,16 @@
       document.getElementById('astaff-phone').value = emp.phone || '';
       document.getElementById('astaff-sede').value = emp.staff_sede || 'Ambas Sedes';
       document.getElementById('astaff-can-stats').checked = Boolean(emp.can_view_stats);
-      document.getElementById('astaff-pass-req').classList.add('hidden');
-      document.getElementById('astaff-pass-hint').classList.remove('hidden');
+      document.getElementById('astaff-create-pass-box').classList.add('hidden');
+      document.getElementById('astaff-edit-pass-box').classList.remove('hidden');
     } else {
       document.getElementById('admin-staff-modal-title').textContent = 'Nuevo Empleado';
       document.getElementById('admin-staff-submit-btn').textContent = 'Crear Empleado';
       document.getElementById('astaff-id').value = '';
       document.getElementById('astaff-sede').value = 'Ambas Sedes';
       document.getElementById('astaff-can-stats').checked = false;
-      document.getElementById('astaff-pass-req').classList.remove('hidden');
-      document.getElementById('astaff-pass-hint').classList.add('hidden');
+      document.getElementById('astaff-create-pass-box').classList.remove('hidden');
+      document.getElementById('astaff-edit-pass-box').classList.add('hidden');
     }
     openModal('admin-staff-modal');
     setTimeout(() => document.getElementById('astaff-name').focus(), 40);
@@ -3157,6 +3157,47 @@
 
     // Panel de Empleados (solo Admin)
     document.getElementById('btn-open-new-staff')?.addEventListener('click', () => openAdminStaffModal(null));
+    document.getElementById('btn-open-staff-change-password')?.addEventListener('click', () => {
+      const sid = Number(document.getElementById('astaff-id').value || 0);
+      if (!sid) return;
+      const empName = document.getElementById('astaff-name').value.trim();
+      document.getElementById('staff-chg-pass-form').reset();
+      document.getElementById('staff-chg-pass-error').classList.add('hidden');
+      document.getElementById('staff-chg-pass-sub').textContent = empName ? `Empleado: ${empName}` : '';
+      openModal('admin-staff-password-modal');
+      setTimeout(() => document.getElementById('staff-chg-new-pass').focus(), 40);
+    });
+    document.getElementById('staff-chg-pass-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      withActionLock('staff_change_password', e.currentTarget, async () => {
+        const err = document.getElementById('staff-chg-pass-error');
+        err.classList.add('hidden');
+        const sid = Number(document.getElementById('astaff-id').value || 0);
+        const newPass = document.getElementById('staff-chg-new-pass').value;
+        const confirmPass = document.getElementById('staff-chg-confirm-pass').value;
+        if (newPass.length < 6) {
+          err.textContent = 'La nueva contraseña debe tener al menos 6 caracteres.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (newPass !== confirmPass) {
+          err.textContent = 'La nueva contraseña y su confirmación no coinciden.';
+          err.classList.remove('hidden');
+          return;
+        }
+        const res = await api('admin_change_staff_password', {
+          method: 'POST',
+          body: { id: sid, new_password: newPass, confirm_password: confirmPass },
+        });
+        if (!res.ok) {
+          err.textContent = res.error || 'No se pudo cambiar la contraseña.';
+          err.classList.remove('hidden');
+          return;
+        }
+        closeModal('admin-staff-password-modal');
+        showToast(res.message || 'Contraseña del empleado actualizada correctamente.');
+      });
+    });
     document.getElementById('admin-staff-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       withActionLock('save_staff', e.currentTarget, async () => {
@@ -3221,6 +3262,11 @@
         const picker = document.getElementById('client-picker-modal');
         if (picker && !picker.classList.contains('hidden')) {
           closeModal('client-picker-modal');
+          return;
+        }
+        const staffChg = document.getElementById('admin-staff-password-modal');
+        if (staffChg && !staffChg.classList.contains('hidden')) {
+          closeModal('admin-staff-password-modal');
           return;
         }
         const chg = document.getElementById('change-password-modal');
