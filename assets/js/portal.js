@@ -625,11 +625,13 @@
     listEl.innerHTML = state.notifications
       .map((n) => {
         const unread = Number(n.is_read) === 0;
+        const isInquiry = /consulta/i.test(String(n.title || ''));
         return `
           <button
             type="button"
             data-notif-id="${n.id}"
             data-notif-doc="${n.document_id || ''}"
+            data-notif-kind="${isInquiry ? 'inquiry' : 'document'}"
             class="w-full text-left px-4 py-3 hover:bg-[#F9FAFB] transition-colors flex items-start gap-3 cursor-pointer ${unread ? 'bg-emerald-50/50' : ''}"
           >
             <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? 'bg-emerald-500' : 'bg-gray-300'}"></span>
@@ -1390,7 +1392,7 @@
     }
     el.innerHTML = list
       .map((i) => `
-        <div class="p-5 space-y-2.5">
+        <div data-inq-doc="${i.document_id}" class="p-5 space-y-2.5 transition-colors duration-500">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#111111] text-white">${escapeHtml(i.doc_number)}</span>
@@ -2438,11 +2440,41 @@
       if (!btn) return;
       const notifId = Number(btn.getAttribute('data-notif-id'));
       const docId = Number(btn.getAttribute('data-notif-doc'));
+      const kind = btn.getAttribute('data-notif-kind') || 'document';
       await api('mark_notifications_read', { method: 'POST', body: { id: notifId } });
       dropdown.classList.add('hidden');
       await loadNotifications();
+
+      if (kind === 'inquiry') {
+        if (isStaffUser()) {
+          state.inquiryFilter = 'all';
+          switchAdminTab('inquiries');
+          await loadAdminInquiries();
+          const panel = document.getElementById('panel-inquiries');
+          panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          switchClientTab('my-inquiries');
+          await loadClientInquiries();
+          const targetCard = docId
+            ? document.querySelector(`#client-inquiries-list [data-inq-doc="${docId}"]`)
+            : null;
+          if (targetCard) {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetCard.classList.add('bg-emerald-50');
+            setTimeout(() => targetCard.classList.remove('bg-emerald-50'), 2200);
+          } else {
+            document.getElementById('panel-my-inquiries')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }
+        return;
+      }
+
       if (docId) {
-        switchAdminTab('documents');
+        if (isStaffUser()) {
+          switchAdminTab('documents');
+        } else {
+          switchClientTab('documents');
+        }
         openPdfViewer(docId);
       }
     });

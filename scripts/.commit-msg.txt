@@ -1,1 +1,1 @@
-Retrasar 1 segundo el pop-in del bocadillo de notificaciones para que se aprecie al cargar
+Dirigir notificaciones de respuesta o consulta directamente a la pestaña de mensajes en lugar de abrir la factura
