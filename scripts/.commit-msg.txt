@@ -1,1 +1,1 @@
-Sustituir botón de texto PDF por icono AVIF en panel Backoffice y vista Cliente
+Añadir marco al botón del icono PDF en el panel de administrador igual que en vista cliente
