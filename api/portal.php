@@ -350,6 +350,7 @@ function getPortalSettings(PDO $pdo): array
         'smtp_user'             => '',
         'smtp_pass'             => '',
         'smtp_encryption'       => 'tls',
+        'audit_retention_days'  => 'never',
     ];
     try {
         $rows = $pdo->query('SELECT key, value FROM portal_settings')->fetchAll();
@@ -359,6 +360,19 @@ function getPortalSettings(PDO $pdo): array
     } catch (Throwable $e) {
     }
     return $defaults;
+}
+
+function pruneAuditLogsByRetention(PDO $pdo): int
+{
+    $settings = getPortalSettings($pdo);
+    $ret = (string) ($settings['audit_retention_days'] ?? 'never');
+    if (!in_array($ret, ['7', '14', '30', '90'], true)) {
+        return 0;
+    }
+    $days = (int) $ret;
+    $stmt = $pdo->prepare("DELETE FROM activity_logs WHERE created_at < datetime('now', '-' || ? || ' days')");
+    $stmt->execute([$days]);
+    return $stmt->rowCount();
 }
 
 function logActivity(PDO $pdo, ?array $actor, string $action, string $details = ''): void
@@ -2446,8 +2460,75 @@ try {
 
         case 'admin_activity_logs':
             requireAdmin($pdo);
+            pruneAuditLogsByRetention($pdo);
+            $settings = getPortalSettings($pdo);
+            $ret = (string) ($settings['audit_retention_days'] ?? 'never');
+            if (!in_array($ret, ['7', '14', '30', '90', 'never'], true)) {
+                $ret = 'never';
+            }
+            $totalCount = (int) $pdo->query('SELECT COUNT(*) FROM activity_logs')->fetchColumn();
             $stmt = $pdo->query('SELECT * FROM activity_logs ORDER BY id DESC LIMIT 100');
-            respond(['ok' => true, 'logs' => $stmt->fetchAll()]);
+            respond([
+                'ok'             => true,
+                'logs'           => $stmt->fetchAll(),
+                'total_count'    => $totalCount,
+                'retention_days' => $ret,
+            ]);
+
+        case 'admin_save_audit_retention':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $ret = (string) ($body['retention_days'] ?? 'never');
+            if (!in_array($ret, ['7', '14', '30', '90', 'never'], true)) {
+                respond(['ok' => false, 'error' => 'Periodo de retención no válido.'], 422);
+            }
+            $pdo->prepare('INSERT INTO portal_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+                ->execute(['audit_retention_days', $ret]);
+            $pruned = pruneAuditLogsByRetention($pdo);
+            $label = $ret === 'never' ? 'No borrar nunca' : "{$ret} días";
+            logActivity($pdo, $adminActor, 'Retención de auditoría', "Configurada en: {$label}" . ($pruned > 0 ? " ({$pruned} antiguos eliminados)" : ''));
+            respond([
+                'ok'             => true,
+                'retention_days' => $ret,
+                'pruned'         => $pruned,
+                'message'        => "Retención de auditoría guardada ({$label})" . ($pruned > 0 ? " · {$pruned} registros antiguos eliminados." : '.'),
+            ]);
+
+        case 'admin_purge_audit':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            requireAdmin($pdo);
+            $body = getJsonBody();
+            $mode = (string) ($body['mode'] ?? '');
+            if ($mode === 'all') {
+                $deleted = (int) $pdo->exec('DELETE FROM activity_logs');
+                respond([
+                    'ok'      => true,
+                    'deleted' => $deleted,
+                    'message' => "Se han eliminado todos los registros de auditoría ({$deleted} eventos).",
+                ]);
+            }
+            if ($mode === 'older_than') {
+                $days = (int) ($body['days'] ?? 0);
+                if ($days < 1 || $days > 3650) {
+                    respond(['ok' => false, 'error' => 'Indica un número de días válido (entre 1 y 3650).'], 422);
+                }
+                $stmt = $pdo->prepare("DELETE FROM activity_logs WHERE created_at < datetime('now', '-' || ? || ' days')");
+                $stmt->execute([$days]);
+                $deleted = $stmt->rowCount();
+                respond([
+                    'ok'      => true,
+                    'deleted' => $deleted,
+                    'message' => $deleted > 0
+                        ? "Se eliminaron {$deleted} registros de auditoría anteriores a {$days} días."
+                        : "No había registros de auditoría con más de {$days} días de antigüedad.",
+                ]);
+            }
+            respond(['ok' => false, 'error' => 'Modo de borrado no válido.'], 422);
 
         case 'admin_get_settings':
             requireAdmin($pdo);

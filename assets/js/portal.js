@@ -33,6 +33,9 @@
     deletingInquiryId: null,
     staffList: [],
     deletingStaffId: null,
+    auditRetentionDays: 'never',
+    auditTotalCount: 0,
+    pendingAuditPurge: null,
     pendingDirectDocId: Number(new URLSearchParams(window.location.search).get('doc') || 0) || null,
     staffPage: 1,
     staffPageSize: 25,
@@ -361,9 +364,9 @@
 
   const ALL_MODAL_IDS = [
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
-    'admin-staff-password-modal', 'batch-upload-modal', 'zip-modal', 'reject-quote-modal',
-    'bank-transfer-modal', 'inquiry-modal', 'profile-modal', 'change-password-modal',
-    'delete-modal', 'client-picker-modal',
+    'admin-staff-password-modal', 'audit-retention-modal', 'batch-upload-modal', 'zip-modal',
+    'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal', 'profile-modal',
+    'change-password-modal', 'delete-modal', 'client-picker-modal',
   ];
 
   let lockedScrollY = 0;
@@ -410,6 +413,11 @@
     if (el) el.classList.add('hidden');
     if (id === 'pdf-viewer-modal') {
       document.getElementById('pdf-viewer-iframe').src = 'about:blank';
+    }
+    if (id === 'delete-modal') {
+      state.pendingAuditPurge = null;
+      state.deletingStaffId = null;
+      state.deletingInquiryId = null;
     }
     syncBodyScrollLock();
   }
@@ -1602,9 +1610,20 @@
     openModal('admin-doc-modal');
   }
 
+  function formatAuditRetentionLabel(val) {
+    if (val === 'never' || !val) return 'No borrar nunca';
+    return `${val} días`;
+  }
+
   async function loadAdminAudit() {
     const res = await api('admin_activity_logs');
     if (!res.ok) return;
+    state.auditRetentionDays = res.retention_days || 'never';
+    state.auditTotalCount = Number(res.total_count ?? (res.logs || []).length);
+    const btnLbl = document.getElementById('audit-retention-btn-label');
+    if (btnLbl) btnLbl.textContent = `Retención: ${formatAuditRetentionLabel(state.auditRetentionDays)}`;
+    const cntLbl = document.getElementById('audit-total-count-label');
+    if (cntLbl) cntLbl.textContent = `${state.auditTotalCount} ${state.auditTotalCount === 1 ? 'evento registrado' : 'eventos registrados'} actualmente`;
     const logs = res.logs || [];
     const tbody = document.getElementById('admin-audit-tbody');
     if (logs.length === 0) {
@@ -3013,6 +3032,15 @@
 
     document.getElementById('btn-confirm-delete').addEventListener('click', (e) => {
       withActionLock('confirm_delete', e.currentTarget, async () => {
+        if (state.pendingAuditPurge) {
+          const payload = state.pendingAuditPurge;
+          state.pendingAuditPurge = null;
+          const res = await api('admin_purge_audit', { method: 'POST', body: payload });
+          closeModal('delete-modal');
+          showToast(res.ok ? res.message : (res.error || 'Error al borrar registros de auditoría.'), res.ok ? 'success' : 'error');
+          if (res.ok) await loadAdminAudit();
+          return;
+        }
         if (state.deletingStaffId) {
           const sid = state.deletingStaffId;
           state.deletingStaffId = null;
@@ -3148,6 +3176,51 @@
     document.getElementById('btn-download-backup')?.addEventListener('click', () => {
       showToast('Generando copia de seguridad completa (.ZIP)...');
       window.location.href = `${API_URL}?action=admin_download_backup`;
+    });
+
+    // Retención y limpieza de Auditoría (solo Admin)
+    document.getElementById('btn-open-audit-retention')?.addEventListener('click', () => {
+      document.getElementById('audit-retention-select').value = state.auditRetentionDays || 'never';
+      const cntLbl = document.getElementById('audit-total-count-label');
+      if (cntLbl) cntLbl.textContent = `${state.auditTotalCount} ${state.auditTotalCount === 1 ? 'evento registrado' : 'eventos registrados'} actualmente`;
+      openModal('audit-retention-modal');
+    });
+    document.getElementById('btn-save-audit-retention')?.addEventListener('click', (e) => {
+      withActionLock('save_audit_retention', e.currentTarget, async () => {
+        const val = document.getElementById('audit-retention-select').value;
+        const res = await api('admin_save_audit_retention', { method: 'POST', body: { retention_days: val } });
+        if (!res.ok) {
+          showToast(res.error || 'No se pudo guardar la retención.', 'error');
+          return;
+        }
+        showToast(res.message);
+        await loadAdminAudit();
+      });
+    });
+    document.getElementById('btn-purge-audit-older')?.addEventListener('click', () => {
+      const days = parseInt(document.getElementById('audit-purge-days').value, 10);
+      if (!days || days < 1 || days > 3650) {
+        showToast('Introduce un número de días válido (entre 1 y 3650).', 'error');
+        return;
+      }
+      state.deletingDocId = null;
+      state.deletingClientId = null;
+      state.deletingInquiryId = null;
+      state.deletingStaffId = null;
+      state.pendingAuditPurge = { mode: 'older_than', days };
+      document.getElementById('delete-modal-desc').textContent =
+        `Se eliminarán permanentemente todos los registros de auditoría con más de ${days} días de antigüedad.`;
+      openModal('delete-modal');
+    });
+    document.getElementById('btn-purge-audit-all')?.addEventListener('click', () => {
+      state.deletingDocId = null;
+      state.deletingClientId = null;
+      state.deletingInquiryId = null;
+      state.deletingStaffId = null;
+      state.pendingAuditPurge = { mode: 'all' };
+      document.getElementById('delete-modal-desc').textContent =
+        'Se eliminarán permanentemente TODOS los registros del historial de actividad y auditoría. Esta acción no se puede deshacer.';
+      openModal('delete-modal');
     });
 
     // Estadísticas: cambio de año

@@ -1,1 +1,1 @@
-Añadir modal independiente para cambiar contraseña de empleado con nueva contraseña y confirmación
+Añadir modal de retención automática y borrado manual en Registro de Actividad y Auditoría
