@@ -738,53 +738,53 @@
         const due = getDueMeta(doc);
         return `
           <tr class="hover:bg-[#F9FAFB] ${checked ? 'bg-zinc-100/70' : ''}">
-            <td class="py-2.5 pl-4 pr-2 align-middle">
+            <td class="py-2.5 pl-3 pr-1.5 align-middle">
               <input type="checkbox" data-staff-check="${doc.id}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-[#111111] cursor-pointer" />
             </td>
-            <td class="py-2.5 px-3 align-middle whitespace-nowrap text-xs font-mono text-[#52525B]">
+            <td class="py-2.5 px-2 align-middle whitespace-nowrap text-xs font-mono text-[#52525B]">
               ${escapeHtml(formatDate(doc.doc_date))}
               ${due ? `<span class="block mt-0.5 text-[10px] font-extrabold ${due.expired ? 'text-red-700' : 'text-[#71717A]'}">${escapeHtml(due.label)}</span>` : ''}
             </td>
-            <td class="py-2.5 px-3 align-middle whitespace-nowrap">
+            <td class="py-2.5 px-2 align-middle whitespace-nowrap max-w-[165px]">
               <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold ${docTypeClasses(doc.doc_type)}">${escapeHtml(doc.doc_type)}</span>
-              <span class="block text-xs font-mono font-extrabold text-[#111111] mt-0.5">${escapeHtml(doc.doc_number)}</span>
+              <span class="block text-xs font-mono font-extrabold text-[#111111] mt-0.5 truncate" title="${escapeHtml(doc.doc_number)}">${escapeHtml(doc.doc_number)}</span>
             </td>
-            <td class="py-2.5 px-3 align-middle max-w-[200px]">
+            <td class="py-2.5 px-2 align-middle max-w-[165px]">
               <button type="button" data-filter-by-client="${doc.user_id}" title="Filtrar solo este cliente" class="text-left font-bold text-xs text-[#18181B] hover:underline truncate block max-w-full cursor-pointer">
                 ${escapeHtml(doc.client_name)}
               </button>
               <span class="block text-[10px] font-mono text-[#71717A] truncate">${escapeHtml(doc.client_cif || doc.client_email)}</span>
             </td>
-            <td class="py-2.5 px-3 align-middle max-w-[240px]">
+            <td class="py-2.5 px-2 align-middle max-w-[180px]">
               <p class="font-semibold text-xs ${doc.title ? 'text-[#18181B]' : 'text-[#A1A1AA] italic'} truncate" title="${escapeHtml(doc.title || 'Sin comentario')}">${escapeHtml(doc.title || 'Sin comentario')}</p>
-              <span class="block text-[10px] text-[#71717A]">${escapeHtml(doc.sede)}</span>
+              <span class="block text-[10px] text-[#71717A] truncate">${escapeHtml(doc.sede)}</span>
               ${doc.internal_notes ? `<span class="mt-0.5 inline-block max-w-full truncate px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold" title="${escapeHtml(doc.internal_notes)}">Nota interna: ${escapeHtml(doc.internal_notes)}</span>` : ''}
             </td>
-            <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap font-extrabold text-xs text-[#111111]">
+            <td class="py-2.5 px-2 align-middle text-right whitespace-nowrap font-extrabold text-xs text-[#111111]">
               ${formatEuros(doc.amount)}
             </td>
-            <td class="py-2.5 px-3 align-middle whitespace-nowrap">
-              <select data-quick-status="${doc.id}" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${statusClasses(doc.status)}">
+            <td class="py-2.5 px-2 align-middle whitespace-nowrap">
+              <select data-quick-status="${doc.id}" class="w-[108px] px-1.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${statusClasses(doc.status)}">
                 <option value="" ${!doc.status ? 'selected' : ''}>-- Sin estado --</option>
                 ${statusOptions.map((st) => `<option value="${st}" ${doc.status === st ? 'selected' : ''}>${st}</option>`).join('')}
               </select>
             </td>
-            <td class="py-2.5 px-3 align-middle text-center whitespace-nowrap">
+            <td class="py-2.5 px-2 align-middle text-center whitespace-nowrap">
               ${seen
                 ? `<span title="Abierto por el cliente${doc.first_seen_at ? ' el ' + escapeHtml(doc.first_seen_at) : ''}" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">✓ Visto</span>`
                 : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-500 border border-zinc-200">Sin abrir</span>'}
             </td>
-            <td class="py-2.5 pl-2 pr-4 align-middle text-right whitespace-nowrap">
+            <td class="py-2.5 pl-2 pr-3 align-middle text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1">
-                <button type="button" data-doc-action="view" data-id="${doc.id}" title="Ver documento PDF" aria-label="Ver documento PDF" class="inline-flex items-center justify-center p-1 rounded-lg bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition-transform hover:scale-105 cursor-pointer">
-                  <img src="assets/img/icon-pdf.avif" alt="Ver PDF" class="w-6 h-6 object-contain rounded" />
+                <button type="button" data-doc-action="view" data-id="${doc.id}" title="Ver documento PDF" aria-label="Ver documento PDF" class="shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition-transform hover:scale-105 cursor-pointer">
+                  <img src="assets/img/icon-pdf.avif" alt="Ver PDF" class="w-5 h-5 shrink-0 object-contain rounded" />
                 </button>
-                <button type="button" data-doc-action="resend_email" data-id="${doc.id}" title="Reenviar por email" aria-label="Reenviar por email" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] text-[#18181B] cursor-pointer">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <button type="button" data-doc-action="resend_email" data-id="${doc.id}" title="Reenviar por email" aria-label="Reenviar por email" class="shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] text-[#18181B] cursor-pointer">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                 </button>
-                ${due && due.isOverdueInvoice ? `<button type="button" data-doc-action="remind" data-id="${doc.id}" title="Enviar recordatorio de pago" class="px-2 py-1 rounded-lg text-[10px] font-extrabold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">Recordar</button>` : ''}
-                <button type="button" data-doc-action="edit" data-id="${doc.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Editar</button>
-                ${isAdmin ? `<button type="button" data-doc-action="delete" data-id="${doc.id}" title="Enviar a Papelera (14 días)" class="px-2 py-1 rounded-lg text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">×</button>` : ''}
+                ${due && due.isOverdueInvoice ? `<button type="button" data-doc-action="remind" data-id="${doc.id}" title="Enviar recordatorio de pago" class="shrink-0 px-2 py-1 rounded-lg text-[10px] font-extrabold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">Recordar</button>` : ''}
+                <button type="button" data-doc-action="edit" data-id="${doc.id}" class="shrink-0 px-2 py-1.5 rounded-lg text-[11px] font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Editar</button>
+                ${isAdmin ? `<button type="button" data-doc-action="delete" data-id="${doc.id}" title="Enviar a Papelera (14 días)" class="shrink-0 px-2 py-1.5 rounded-lg text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">×</button>` : ''}
               </div>
             </td>
           </tr>

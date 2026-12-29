@@ -1,1 +1,1 @@
-Exigir ver el presupuesto antes de aceptar/rechazar y añadir modal de confirmación al aceptar
+Compactar tabla del Backoffice y fijar tamaño del botón PDF para evitar que se aplaste o corte por la derecha
