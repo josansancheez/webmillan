@@ -1,1 +1,1 @@
-Endurecimiento de seguridad: protección CSRF, bloqueo OTP fuerza bruta, fix isLocalhostEnv, validación MIME PDF y cabeceras HTTP
+Añadir plantilla HTML corporativa multipart para todos los correos del portal y vista previa en Ajustes

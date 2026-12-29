@@ -290,9 +290,136 @@ function generateSamplePdf(string $filePath, array $info): void
 }
 
 /**
+ * Construye el HTML corporativo de Millán Chiclana a partir del texto plano del correo.
+ * Destaca automáticamente códigos de 6 dígitos, listas de detalles y botones al portal.
+ */
+function buildCorporateEmailHtml(string $subject, string $bodyText): string
+{
+    $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $lines = preg_split("/\r\n|\n|\r/", trim($bodyText)) ?: [];
+
+    $blocksHtml = '';
+    $listItems = [];
+    $flushList = static function () use (&$listItems, &$blocksHtml): void {
+        if (!$listItems) {
+            return;
+        }
+        $rows = '';
+        foreach ($listItems as [$k, $v]) {
+            $rows .= '<tr>'
+                . '<td style="padding:7px 0;font-size:13px;color:#71717A;font-weight:700;width:36%;vertical-align:top;">' . $k . '</td>'
+                . '<td style="padding:7px 0;font-size:13px;color:#111111;font-weight:700;vertical-align:top;">' . $v . '</td>'
+                . '</tr>';
+        }
+        $blocksHtml .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:14px;padding:14px 18px;">'
+            . $rows . '</table>';
+        $listItems = [];
+    };
+
+    $ctaUrl = '';
+    foreach ($lines as $rawLine) {
+        $line = trim($rawLine);
+        if ($line === '') {
+            $flushList();
+            continue;
+        }
+        // Detectar firma final estándar (se sustituye por pie corporativo)
+        if (preg_match('/^(Un saludo,|Millán Chiclana\s*·)/i', $line)) {
+            $flushList();
+            continue;
+        }
+        // Detectar código de verificación de 6 dígitos
+        if (preg_match('/c[oó]digo de verificaci[oó]n es:\s*(\d{6})/i', $line, $m)) {
+            $flushList();
+            $spaced = implode(' ', str_split($m[1]));
+            $blocksHtml .= '<div style="margin:22px 0;padding:20px;background:#F4F4F5;border:2px dashed #111111;border-radius:16px;text-align:center;">'
+                . '<div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#52525B;margin-bottom:8px;">Código de verificación</div>'
+                . '<div style="font-family:\'Courier New\',Courier,monospace;font-size:34px;font-weight:800;letter-spacing:6px;color:#111111;">' . $esc($spaced) . '</div>'
+                . '<div style="font-size:12px;color:#71717A;margin-top:8px;">Válido durante 30 minutos · Uso único</div>'
+                . '</div>';
+            continue;
+        }
+        if (preg_match('/^\(Válido durante 30 minutos\)$/i', $line)) {
+            continue;
+        }
+        // Detectar elementos de resumen (- Clave: Valor)
+        if (preg_match('/^-\s*([^:]+):\s*(.+)$/', $line, $m)) {
+            $listItems[] = [$esc(trim($m[1])), $esc(trim($m[2]))];
+            continue;
+        }
+        $flushList();
+        // Detectar enlace al portal para convertirlo en botón CTA
+        if (preg_match('#(https://millanchiclana\.com/portal-clientes[^\s]*)#i', $line, $m)) {
+            $ctaUrl = $m[1];
+            $cleanIntro = trim(str_replace($ctaUrl, '', $line));
+            $cleanIntro = rtrim($cleanIntro, ': ');
+            if ($cleanIntro !== '') {
+                $blocksHtml .= '<p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#3F3F46;">' . $esc($cleanIntro) . '</p>';
+            }
+            $blocksHtml .= '<div style="margin:20px 0 8px 0;text-align:center;">'
+                . '<a href="' . $esc($ctaUrl) . '" target="_blank" style="display:inline-block;padding:13px 28px;background:#111111;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:800;border-radius:12px;">Acceder al Portal de Clientes &rarr;</a>'
+                . '</div>';
+            continue;
+        }
+        // Saludo inicial más destacado
+        if (str_starts_with($line, 'Hola ')) {
+            $blocksHtml .= '<p style="margin:0 0 14px 0;font-size:16px;font-weight:800;color:#111111;">' . $esc($line) . '</p>';
+        } else {
+            $blocksHtml .= '<p style="margin:0 0 12px 0;font-size:14px;line-height:1.65;color:#3F3F46;">' . $esc($line) . '</p>';
+        }
+    }
+    $flushList();
+
+    $shortTitle = preg_replace('/\s*—\s*Millán Chiclana.*$/i', '', $subject) ?: $subject;
+
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">'
+        . '<title>' . $esc($subject) . '</title></head>'
+        . '<body style="margin:0;padding:0;background-color:#F4F4F5;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F4F4F5;padding:28px 12px;">'
+        . '<tr><td align="center">'
+        . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:20px;overflow:hidden;border:1px solid #E5E7EB;box-shadow:0 8px 24px rgba(0,0,0,0.06);">'
+        // Cabecera corporativa
+        . '<tr><td style="background:#111111;padding:24px 28px;text-align:center;">'
+        . '<div style="display:inline-block;background:#FFFFFF;padding:8px 18px;border-radius:12px;margin-bottom:12px;">'
+        . '<img src="https://millanchiclana.com/assets/img/logo-millan.png" alt="Millán Chiclana" height="38" style="display:block;height:38px;width:auto;border:0;" />'
+        . '</div>'
+        . '<div style="font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#A1A1AA;">Área Privada · Portal de Clientes</div>'
+        . '<div style="font-size:18px;font-weight:800;color:#FFFFFF;margin-top:6px;">' . $esc($shortTitle) . '</div>'
+        . '</td></tr>'
+        // Contenido
+        . '<tr><td style="padding:28px 28px 22px 28px;">'
+        . $blocksHtml
+        . '</td></tr>'
+        // Pie corporativo
+        . '<tr><td style="background:#F9FAFB;border-top:1px solid #E5E7EB;padding:18px 28px;text-align:center;">'
+        . '<p style="margin:0 0 4px 0;font-size:12px;font-weight:800;color:#18181B;">Millán Servicios Montajes e Interiorismos S.L.</p>'
+        . '<p style="margin:0 0 6px 0;font-size:11px;color:#71717A;">Pol. Ind. Pelagatos · Av. Bahía de Algeciras N23 (Exposición) y N16 (Almacén) · 11130 Chiclana de la Frontera (Cádiz)</p>'
+        . '<p style="margin:0;font-size:11px;color:#52525B;">Tel. <strong>956 53 61 04</strong> · <a href="mailto:millan@millanchiclana.com" style="color:#111111;font-weight:700;text-decoration:none;">millan@millanchiclana.com</a> · <a href="https://millanchiclana.com" style="color:#111111;font-weight:700;text-decoration:none;">millanchiclana.com</a></p>'
+        . '</td></tr>'
+        . '</table>'
+        . '<p style="margin:14px 0 0 0;font-size:11px;color:#A1A1AA;text-align:center;">Este correo ha sido enviado automáticamente desde el Portal de Clientes de Millán Chiclana.</p>'
+        . '</td></tr></table></body></html>';
+}
+
+function buildMultipartEmail(string $bodyText, string $bodyHtml): array
+{
+    $boundary = 'millan_' . bin2hex(random_bytes(12));
+    $payload = "--{$boundary}\r\n"
+        . "Content-Type: text/plain; charset=UTF-8\r\n"
+        . "Content-Transfer-Encoding: base64\r\n\r\n"
+        . chunk_split(base64_encode($bodyText)) . "\r\n"
+        . "--{$boundary}\r\n"
+        . "Content-Type: text/html; charset=UTF-8\r\n"
+        . "Content-Transfer-Encoding: base64\r\n\r\n"
+        . chunk_split(base64_encode($bodyHtml)) . "\r\n"
+        . "--{$boundary}--";
+    return [$boundary, $payload];
+}
+
+/**
  * Cliente SMTP ligero en PHP puro (soporta STARTTLS, SSL y AUTH LOGIN sin dependencias externas).
  */
-function sendViaSmtp(array $cfg, string $to, string $subject, string $bodyText): bool
+function sendViaSmtp(array $cfg, string $to, string $subject, string $bodyText, string $bodyHtml = ''): bool
 {
     $host = trim((string) ($cfg['smtp_host'] ?? ''));
     $port = (int) ($cfg['smtp_port'] ?? 587);
@@ -358,13 +485,14 @@ function sendViaSmtp(array $cfg, string $to, string $subject, string $bodyText):
     }
     $cmd('DATA');
     $encSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-    $msg = "From: Millan Chiclana <{$from}>\r\n"
+    $html = $bodyHtml !== '' ? $bodyHtml : buildCorporateEmailHtml($subject, $bodyText);
+    [$boundary, $mimePayload] = buildMultipartEmail($bodyText, $html);
+    $msg = "From: Millán Chiclana <{$from}>\r\n"
         . "To: <{$to}>\r\n"
         . "Subject: {$encSubject}\r\n"
         . "MIME-Version: 1.0\r\n"
-        . "Content-Type: text/plain; charset=UTF-8\r\n"
-        . "Content-Transfer-Encoding: base64\r\n\r\n"
-        . chunk_split(base64_encode($bodyText)) . "\r\n.";
+        . "Content-Type: multipart/alternative; boundary=\"{$boundary}\"\r\n\r\n"
+        . $mimePayload . "\r\n.";
     $sent = $cmd($msg);
     $cmd('QUIT');
     fclose($fp);
@@ -456,21 +584,23 @@ function sendPortalEmail(string $to, string $subject, string $bodyText, ?PDO $pd
     if (isLocalhostEnv()) {
         return false;
     }
+    $bodyHtml = buildCorporateEmailHtml($subject, $bodyText);
     $cfg = $pdo ? getPortalSettings($pdo) : [];
     if (($cfg['mail_mode'] ?? 'native') === 'smtp' && !empty($cfg['smtp_host'])) {
-        if (sendViaSmtp($cfg, $to, $subject, $bodyText)) {
+        if (sendViaSmtp($cfg, $to, $subject, $bodyText, $bodyHtml)) {
             return true;
         }
     }
     $from = !empty($cfg['mail_from']) ? $cfg['mail_from'] : PORTAL_FROM_EMAIL;
     $replyTo = !empty($cfg['contact_email']) ? $cfg['contact_email'] : PORTAL_ADMIN_EMAIL;
+    [$boundary, $mimePayload] = buildMultipartEmail($bodyText, $bodyHtml);
     $headers = [
-        'From: Millan Chiclana <' . $from . '>',
+        'From: Millán Chiclana <' . $from . '>',
         'Reply-To: ' . $replyTo,
         'MIME-Version: 1.0',
-        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
     ];
-    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $bodyText, implode("\r\n", $headers));
+    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $mimePayload, implode("\r\n", $headers));
 }
 
 function getDb(): PDO
@@ -2869,6 +2999,24 @@ try {
             }
             logActivity($pdo, $adminActor, 'Ajustes actualizados', 'Configuración de IBAN, Banner y Correo');
             respond(['ok' => true, 'message' => 'Ajustes del portal guardados correctamente.']);
+
+        case 'admin_email_preview':
+            requireAdmin($pdo);
+            $sampleBody = "Hola Construcciones La Barrosa S.L. (Laura Domínguez),\n\n"
+                . "Has solicitado establecer o recuperar tu contraseña para el Portal de Clientes de Millán Chiclana.\n\n"
+                . "Tu código de verificación es: 551292\n"
+                . "(Válido durante 30 minutos)\n\n"
+                . "Introduce este código en el portal junto con tu nueva contraseña para acceder a tus facturas, presupuestos y albaranes.\n\n"
+                . "Accede al portal en: https://millanchiclana.com/portal-clientes\n\n"
+                . "Un saludo,\nMillán Chiclana · Tel. 956 53 61 04";
+            $html = buildCorporateEmailHtml('Código de acceso — Portal de Clientes Millán Chiclana', $sampleBody);
+            if (isLocalhostEnv()) {
+                $html = str_replace('https://millanchiclana.com/assets/img/logo-millan.png', '/assets/img/logo-millan.png', $html);
+            }
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store');
+            echo $html;
+            exit;
 
         // ====================================================================
         // ENVÍO MASIVO DE AVISOS / MENSAJES (ADMIN Y EMPLEADO / COMERCIAL)

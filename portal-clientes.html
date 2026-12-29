@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229194704" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229194704" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229194704" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229194704" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229195901" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229195901" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229195901" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229195901" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229194704" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229195901" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -889,7 +889,12 @@
 
           <!-- 3. Configuración de Correo (mail() nativo o SMTP) -->
           <div class="p-5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
-            <h3 class="text-sm font-extrabold text-[#18181B]">3. Envío de Correos Electrónicos (Códigos y Avisos)</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-[#18181B]">3. Envío de Correos Electrónicos (Códigos y Avisos)</h3>
+              <a href="api/portal.php?action=admin_email_preview" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-extrabold text-[#111111] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB]">
+                <span>Ver vista previa del email corporativo &rarr;</span>
+              </a>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label for="set-mail-mode" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Modo de envío</label>
@@ -2188,10 +2193,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229194704"></script>
+  <script src="assets/js/geo-data.js?v=20261229195901"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229194704"></script>
-  <script src="assets/js/portal.js?v=20261229194704"></script>
+  <script src="assets/js/main.js?v=20261229195901"></script>
+  <script src="assets/js/portal.js?v=20261229195901"></script>
 </body>
 </html>
