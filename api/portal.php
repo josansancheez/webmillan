@@ -1929,6 +1929,9 @@ try {
             if ($doc['doc_type'] !== 'Presupuesto') {
                 respond(['ok' => false, 'error' => 'Solo los presupuestos pueden aceptarse desde el portal.'], 422);
             }
+            if (!isStaffRole($user['role']) && (int) ($doc['is_seen_by_client'] ?? 0) === 0) {
+                respond(['ok' => false, 'error' => 'Debes visualizar el presupuesto en PDF antes de poder aceptarlo.'], 422);
+            }
 
             $pdo->prepare("UPDATE documents SET status = 'Aceptado', client_accepted_at = datetime('now'), is_seen_by_client = 1, updated_at = datetime('now') WHERE id = ?")
                 ->execute([$docId]);
@@ -1976,6 +1979,9 @@ try {
             }
             if ($doc['doc_type'] !== 'Presupuesto') {
                 respond(['ok' => false, 'error' => 'Esta acción solo está disponible para presupuestos.'], 422);
+            }
+            if (!isStaffRole($user['role']) && (int) ($doc['is_seen_by_client'] ?? 0) === 0) {
+                respond(['ok' => false, 'error' => 'Debes visualizar el presupuesto en PDF antes de poder rechazarlo o solicitar cambios.'], 422);
             }
 
             $isModify = ($mode === 'modificar');

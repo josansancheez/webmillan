@@ -1,1 +1,1 @@
-Añadir plantilla HTML corporativa multipart para todos los correos del portal y vista previa en Ajustes
+Exigir ver el presupuesto antes de aceptar/rechazar y añadir modal de confirmación al aceptar

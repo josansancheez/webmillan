@@ -42,6 +42,8 @@
     pendingAuditPurge: null,
     resendingDoc: null,
     trashItems: [],
+    pendingMustViewDocId: null,
+    pendingAcceptQuoteId: null,
     pendingDirectDocId: Number(new URLSearchParams(window.location.search).get('doc') || 0) || null,
     staffPage: 1,
     staffPageSize: 25,
@@ -448,6 +450,7 @@
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
     'admin-staff-password-modal', 'audit-retention-modal', 'broadcast-modal',
     'resend-doc-modal', 'resend-doc-other-modal', 'trash-modal', 'logout-confirm-modal',
+    'quote-must-view-modal', 'quote-accept-confirm-modal',
     'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
     'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
     'client-picker-modal',
@@ -1008,6 +1011,9 @@
   function openPdfViewer(docId) {
     const doc = state.documents.find((d) => Number(d.id) === Number(docId));
     if (!doc) return;
+    if (!isStaffUser()) {
+      doc.is_seen_by_client = 1;
+    }
     state.viewingDoc = doc;
     const isAdmin = state.user?.role === 'admin';
 
@@ -1036,6 +1042,27 @@
     }
   }
 
+  function openQuoteMustViewModal(doc, actionLabel = 'aceptar o rechazar') {
+    state.pendingMustViewDocId = Number(doc.id);
+    document.getElementById('quote-must-view-desc').textContent =
+      `Antes de ${actionLabel} el presupuesto ${doc.doc_number}, debes abrirlo y revisar su contenido completo en PDF.`;
+    openModal('quote-must-view-modal');
+  }
+
+  function requestAcceptQuote(docId) {
+    const doc = state.documents.find((d) => Number(d.id) === Number(docId));
+    if (!doc) return;
+    if (!isStaffUser() && Number(doc.is_seen_by_client) === 0) {
+      openQuoteMustViewModal(doc, 'aceptar');
+      return;
+    }
+    state.pendingAcceptQuoteId = Number(doc.id);
+    const extraTitle = doc.title ? ` ("${doc.title}")` : '';
+    document.getElementById('quote-accept-confirm-desc').textContent =
+      `Vas a aceptar el presupuesto ${doc.doc_number}${extraTitle} por un importe de ${formatEuros(doc.amount)}. Al confirmar, avisaremos automáticamente al equipo de Millán Chiclana.`;
+    openModal('quote-accept-confirm-modal');
+  }
+
   async function acceptQuote(docId, triggerBtn = null) {
     return withActionLock(`accept_quote_${docId}`, triggerBtn, async () => {
       const res = await api('accept_quote', { method: 'POST', body: { document_id: Number(docId) } });
@@ -1043,8 +1070,9 @@
         showToast(res.error || 'No se pudo aceptar el presupuesto.', 'error');
         return;
       }
-      showToast(res.message);
+      closeModal('quote-accept-confirm-modal');
       closeModal('pdf-viewer-modal');
+      showToast(res.message);
       await loadDocuments();
     });
   }
@@ -1052,8 +1080,12 @@
   function openRejectQuoteModal(docId) {
     const doc = state.documents.find((d) => Number(d.id) === Number(docId));
     if (!doc) return;
+    if (!isStaffUser() && Number(doc.is_seen_by_client) === 0) {
+      openQuoteMustViewModal(doc, 'rechazar o modificar');
+      return;
+    }
     document.getElementById('rej-doc-id').value = String(doc.id);
-    document.getElementById('reject-quote-doc-label').textContent = `${doc.doc_number} — ${doc.title}`;
+    document.getElementById('reject-quote-doc-label').textContent = `${doc.doc_number}${doc.title ? ' — ' + doc.title : ''}`;
     document.getElementById('rej-reason').value = '';
     document.getElementById('reject-quote-error').classList.add('hidden');
     const defaultRadio = document.querySelector('input[name="reject_mode"][value="modificar"]');
@@ -2754,7 +2786,7 @@
       const action = btn.getAttribute('data-doc-action');
       const id = btn.getAttribute('data-id');
       if (action === 'view') openPdfViewer(id);
-      if (action === 'accept') acceptQuote(id, btn);
+      if (action === 'accept') requestAcceptQuote(id);
       if (action === 'reject') openRejectQuoteModal(id);
       if (action === 'bank') openBankTransferModal(id);
       if (action === 'inquiry') openInquiryModal(id);
@@ -2875,8 +2907,8 @@
     });
 
     // Botones dentro del Visor PDF
-    document.getElementById('pdf-modal-accept-btn').addEventListener('click', (e) => {
-      if (state.viewingDoc) acceptQuote(state.viewingDoc.id, e.currentTarget);
+    document.getElementById('pdf-modal-accept-btn').addEventListener('click', () => {
+      if (state.viewingDoc) requestAcceptQuote(state.viewingDoc.id);
     });
     document.getElementById('pdf-modal-reject-btn').addEventListener('click', () => {
       if (state.viewingDoc) {
@@ -3561,6 +3593,19 @@
     document.getElementById('btn-download-backup')?.addEventListener('click', () => {
       showToast('Generando copia de seguridad completa (.ZIP)...');
       window.location.href = `${API_URL}?action=admin_download_backup`;
+    });
+
+    // Modal aviso "ver presupuesto antes" + Modal confirmación de aceptación
+    document.getElementById('btn-must-view-open-pdf')?.addEventListener('click', () => {
+      const id = state.pendingMustViewDocId;
+      state.pendingMustViewDocId = null;
+      closeModal('quote-must-view-modal');
+      if (id) openPdfViewer(id);
+    });
+    document.getElementById('btn-confirm-accept-quote')?.addEventListener('click', (e) => {
+      const id = state.pendingAcceptQuoteId;
+      if (!id) return;
+      acceptQuote(id, e.currentTarget);
     });
 
     // Fecha de vencimiento / validez opcional (desactivada por defecto)
