@@ -1,1 +1,1 @@
-Mejorar consultas del portal: filtros sin responder, fecha clara, editar respuesta y borrar mensaje
+Reemplazar desplegables de cliente por modal buscador por CIF/DNI, nombre, código o email

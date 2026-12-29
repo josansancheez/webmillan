@@ -339,7 +339,7 @@
   const ALL_MODAL_IDS = [
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'batch-upload-modal',
     'zip-modal', 'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal',
-    'profile-modal', 'change-password-modal', 'delete-modal',
+    'profile-modal', 'change-password-modal', 'delete-modal', 'client-picker-modal',
   ];
 
   let lockedScrollY = 0;
@@ -1101,6 +1101,7 @@
           document.getElementById('adoc-new-client-box').classList.add('hidden');
         }
         document.getElementById('adoc-client-id').value = String(matched.id);
+        syncClientPickerTriggers();
         detected.push(`Cliente detectado: ${matched.name}`);
       } else if (parsed.nif || parsed.clientName) {
         const newRadio = document.querySelector('input[name="client_mode"][value="new"]');
@@ -1278,17 +1279,151 @@
       .join('');
   }
 
+  let clientPickerCtx = null;
+
+  function normalizeSearchText(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function findClientById(id) {
+    const numId = Number(id) || 0;
+    if (!numId) return null;
+    return (state.clients || []).find((c) => Number(c.id) === numId) || null;
+  }
+
+  function syncClientPickerTriggers() {
+    // 1. Selector en modal "Subir Nuevo Documento PDF"
+    const adocIdEl = document.getElementById('adoc-client-id');
+    const adocTitle = document.getElementById('adoc-client-picker-title');
+    const adocSub = document.getElementById('adoc-client-picker-sub');
+    const adocBtn = document.getElementById('btn-pick-adoc-client');
+    if (adocIdEl && adocTitle && adocSub && adocBtn) {
+      const cli = findClientById(adocIdEl.value);
+      if (cli) {
+        adocTitle.textContent = cli.name;
+        adocTitle.className = 'text-sm font-extrabold text-[#111111] truncate';
+        const parts = [];
+        if (cli.cif) parts.push(`CIF/DNI: ${cli.cif}`);
+        if (cli.client_code) parts.push(`Cód: ${cli.client_code}`);
+        if (cli.email) parts.push(cli.email);
+        adocSub.textContent = parts.join(' · ');
+        adocSub.classList.remove('hidden');
+        adocBtn.classList.add('border-emerald-400', 'bg-emerald-50/40');
+        adocBtn.classList.remove('border-[#D1D5DB]');
+      } else {
+        adocIdEl.value = '0';
+        adocTitle.textContent = state.clients.length
+          ? 'Buscar y seleccionar cliente por CIF/DNI o nombre...'
+          : 'Sin clientes registrados todavía';
+        adocTitle.className = 'text-sm font-bold text-[#71717A] truncate';
+        adocSub.textContent = '';
+        adocSub.classList.add('hidden');
+        adocBtn.classList.remove('border-emerald-400', 'bg-emerald-50/40');
+        adocBtn.classList.add('border-[#D1D5DB]');
+      }
+    }
+
+    // 2. Filtro "Filtrar por cliente" en panel de Documentos PDF
+    const filterIdEl = document.getElementById('filter-client');
+    const filterLabel = document.getElementById('filter-client-label');
+    const clearBtn = document.getElementById('btn-clear-filter-client');
+    if (filterIdEl && filterLabel && clearBtn) {
+      const cli = findClientById(filterIdEl.value);
+      if (cli) {
+        filterLabel.textContent = `${cli.name}${cli.cif ? ' · ' + cli.cif : ''}`;
+        filterLabel.className = 'text-xs sm:text-sm font-extrabold text-[#111111] truncate';
+        clearBtn.classList.remove('hidden');
+      } else {
+        filterIdEl.value = '0';
+        filterLabel.textContent = 'Todos los clientes';
+        filterLabel.className = 'text-xs sm:text-sm font-semibold text-[#52525B] truncate';
+        clearBtn.classList.add('hidden');
+      }
+    }
+  }
+
+  function renderClientPickerList() {
+    const listEl = document.getElementById('client-picker-list');
+    const countEl = document.getElementById('client-picker-count');
+    const query = normalizeSearchText(document.getElementById('client-picker-search')?.value || '');
+    const selectedId = Number(clientPickerCtx?.selectedId || 0);
+    const clients = state.clients || [];
+
+    const filtered = query
+      ? clients.filter((c) => {
+          const hay = normalizeSearchText(
+            `${c.name || ''} ${c.cif || ''} ${c.client_code || ''} ${c.email || ''} ${c.phone || ''} ${c.city || ''}`
+          );
+          return hay.includes(query);
+        })
+      : clients;
+
+    const MAX_RENDER = 80;
+    const visible = filtered.slice(0, MAX_RENDER);
+    countEl.textContent = filtered.length === 1
+      ? '1 cliente encontrado'
+      : `${filtered.length} clientes encontrados${filtered.length > MAX_RENDER ? ` (mostrando los primeros ${MAX_RENDER})` : ''}`;
+
+    if (visible.length === 0) {
+      listEl.innerHTML = `
+        <div class="py-10 px-4 text-center space-y-1.5">
+          <p class="text-sm font-extrabold text-[#18181B]">No se encontró ningún cliente</p>
+          <p class="text-xs text-[#71717A]">Prueba a buscar por otro nombre, razón social, CIF/DNI o correo electrónico.</p>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = visible
+      .map((c) => {
+        const isSel = Number(c.id) === selectedId;
+        const typeBadge = c.client_type === 'Particular'
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#F4F4F5] text-[#52525B]">Particular</span>'
+          : '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#111111] text-white">Profesional</span>';
+        return `
+          <button type="button" data-pick-client-id="${c.id}" class="w-full text-left px-3.5 py-3 rounded-2xl transition-colors flex items-center justify-between gap-3 cursor-pointer ${isSel ? 'bg-emerald-50 ring-1 ring-emerald-400' : 'hover:bg-[#F4F4F5]'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-extrabold text-sm text-[#111111] truncate">${escapeHtml(c.name)}</span>
+                ${typeBadge}
+                ${c.client_code ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EDEDEF] text-[#3F3F46]">#${escapeHtml(c.client_code)}</span>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-xs text-[#52525B]">
+                <span class="font-mono font-extrabold text-[#18181B]">${escapeHtml(c.cif || 'Sin CIF/DNI')}</span>
+                <span>·</span>
+                <span class="truncate">${escapeHtml(c.email)}</span>
+                ${c.city ? `<span>· ${escapeHtml(c.city)}</span>` : ''}
+              </div>
+            </div>
+            ${isSel
+              ? '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white shrink-0">✓ Actual</span>'
+              : '<span class="text-xs font-bold text-[#71717A] shrink-0">Elegir →</span>'}
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  function openClientPicker({ title = 'Seleccionar Cliente', selectedId = 0, allowAll = false, onSelect }) {
+    clientPickerCtx = { selectedId: Number(selectedId) || 0, allowAll: Boolean(allowAll), onSelect };
+    document.getElementById('client-picker-title').textContent = title;
+    const searchInput = document.getElementById('client-picker-search');
+    searchInput.value = '';
+    document.getElementById('client-picker-all-btn').classList.toggle('hidden', !allowAll);
+    renderClientPickerList();
+    openModal('client-picker-modal');
+    setTimeout(() => searchInput.focus(), 40);
+  }
+
   async function loadAdminClients() {
     const res = await api('admin_list_clients');
     if (!res.ok) return;
     state.clients = res.clients || [];
-
-    const options = state.clients
-      .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.email)})</option>`)
-      .join('');
-
-    document.getElementById('adoc-client-id').innerHTML = options || '<option value="0">Sin clientes todavía</option>';
-    document.getElementById('filter-client').innerHTML = '<option value="0">Todos los clientes</option>' + options;
+    syncClientPickerTriggers();
     renderAdminClientsTable();
   }
 
@@ -1411,6 +1546,8 @@
       document.getElementById('adoc-submit-btn').textContent = 'Subir y Notificar al Cliente';
       document.getElementById('adoc-client-section').classList.remove('hidden');
       document.getElementById('adoc-id').value = '';
+      document.getElementById('adoc-client-id').value = '0';
+      syncClientPickerTriggers();
       document.getElementById('adoc-date').value = new Date().toISOString().slice(0, 10);
       document.getElementById('adoc-existing-client-box').classList.remove('hidden');
       document.getElementById('adoc-new-client-box').classList.add('hidden');
@@ -1517,11 +1654,14 @@
     }
 
     wrapper.classList.remove('hidden');
-    const clientOpts = '<option value="0">-- Elegir cliente --</option>' +
-      state.clients.map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.cif || c.email)})</option>`).join('');
 
     tbody.innerHTML = state.batchItems
-      .map((it, i) => `
+      .map((it, i) => {
+        const cli = findClientById(it.clientId);
+        const btnLabel = cli
+          ? `${cli.name}${cli.cif ? ' · ' + cli.cif : ''}`
+          : 'Buscar cliente por CIF o nombre...';
+        return `
         <tr class="${it.uploaded ? 'bg-emerald-50/50' : ''}">
           <td class="py-2.5 px-3">
             <p class="font-extrabold text-[#111111] truncate max-w-[200px]">${escapeHtml(it.docNumber || it.file.name)}</p>
@@ -1532,21 +1672,18 @@
           </td>
           <td class="py-2.5 px-3 whitespace-nowrap font-extrabold">${formatEuros(it.amount)}</td>
           <td class="py-2.5 px-3">
-            <select data-batch-client="${i}" class="px-2 py-1.5 rounded-lg border ${it.clientId ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-400 bg-amber-50'} text-xs font-semibold max-w-[220px] w-full">
-              ${clientOpts}
-            </select>
+            <button type="button" data-batch-pick-client="${i}" class="px-2.5 py-1.5 rounded-lg border ${cli ? 'border-emerald-300 bg-emerald-50/50 text-[#111111]' : 'border-amber-400 bg-amber-50 text-amber-900'} hover:border-[#111111] text-xs font-semibold max-w-[240px] w-full flex items-center justify-between gap-2 text-left cursor-pointer">
+              <span class="truncate">${escapeHtml(btnLabel)}</span>
+              <svg class="w-3.5 h-3.5 shrink-0 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </button>
           </td>
           <td class="py-2.5 px-3 text-right whitespace-nowrap font-bold">
             ${it.uploaded ? '<span class="text-emerald-700">✓ Subido</span>' : (it.clientId ? '<span class="text-emerald-700">Listo</span>' : '<span class="text-amber-700">Falta cliente</span>')}
           </td>
         </tr>
-      `)
+      `;
+      })
       .join('');
-
-    state.batchItems.forEach((it, i) => {
-      const sel = tbody.querySelector(`select[data-batch-client="${i}"]`);
-      if (sel) sel.value = String(it.clientId || 0);
-    });
 
     const ready = state.batchItems.filter((it) => it.clientId > 0 && !it.uploaded).length;
     label.textContent = `${state.batchItems.length} archivos en cola · ${ready} listos para subir`;
@@ -1823,8 +1960,64 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(loadDocuments, 220);
     });
-    ['filter-year', 'filter-month', 'filter-sede', 'filter-status', 'filter-client'].forEach((id) => {
+    ['filter-year', 'filter-month', 'filter-sede', 'filter-status'].forEach((id) => {
       document.getElementById(id).addEventListener('change', loadDocuments);
+    });
+    document.getElementById('btn-pick-filter-client')?.addEventListener('click', () => {
+      openClientPicker({
+        title: 'Filtrar Documentos por Cliente',
+        selectedId: Number(document.getElementById('filter-client').value) || 0,
+        allowAll: true,
+        onSelect: (cli) => {
+          document.getElementById('filter-client').value = cli ? String(cli.id) : '0';
+          syncClientPickerTriggers();
+          state.staffPage = 1;
+          loadDocuments();
+        },
+      });
+    });
+    document.getElementById('btn-clear-filter-client')?.addEventListener('click', () => {
+      document.getElementById('filter-client').value = '0';
+      syncClientPickerTriggers();
+      state.staffPage = 1;
+      loadDocuments();
+    });
+    document.getElementById('btn-pick-adoc-client')?.addEventListener('click', () => {
+      openClientPicker({
+        title: 'Seleccionar Cliente para el Documento',
+        selectedId: Number(document.getElementById('adoc-client-id').value) || 0,
+        allowAll: false,
+        onSelect: (cli) => {
+          document.getElementById('adoc-client-id').value = cli ? String(cli.id) : '0';
+          syncClientPickerTriggers();
+        },
+      });
+    });
+    document.getElementById('client-picker-search')?.addEventListener('input', renderClientPickerList);
+    document.getElementById('client-picker-search')?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const firstBtn = document.querySelector('#client-picker-list button[data-pick-client-id]');
+      const allBtns = document.querySelectorAll('#client-picker-list button[data-pick-client-id]');
+      if (firstBtn && allBtns.length === 1) {
+        e.preventDefault();
+        firstBtn.click();
+      }
+    });
+    document.getElementById('client-picker-all-btn')?.addEventListener('click', () => {
+      const cb = clientPickerCtx?.onSelect;
+      closeModal('client-picker-modal');
+      if (cb) cb(null);
+    });
+    document.getElementById('client-picker-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-pick-client-id]');
+      if (!btn) return;
+      const cli = findClientById(btn.getAttribute('data-pick-client-id'));
+      const cb = clientPickerCtx?.onSelect;
+      closeModal('client-picker-modal');
+      if (cb && cli) cb(cli);
+    });
+    document.getElementById('client-picker-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'client-picker-modal') closeModal('client-picker-modal');
     });
     document.getElementById('btn-reset-filters').addEventListener('click', () => {
       state.activeDocType = 'all';
@@ -1840,6 +2033,7 @@
       document.getElementById('filter-sede').value = 'all';
       document.getElementById('filter-status').value = 'all';
       document.getElementById('filter-client').value = '0';
+      syncClientPickerTriggers();
       loadDocuments();
     });
 
@@ -1848,6 +2042,7 @@
       const filterCliBtn = e.target.closest('button[data-filter-by-client]');
       if (filterCliBtn) {
         document.getElementById('filter-client').value = filterCliBtn.getAttribute('data-filter-by-client');
+        syncClientPickerTriggers();
         state.staffPage = 1;
         loadDocuments();
         return;
@@ -2366,14 +2561,23 @@
       });
     }
 
-    document.getElementById('batch-queue-tbody').addEventListener('change', (e) => {
-      const sel = e.target.closest('select[data-batch-client]');
-      if (!sel) return;
-      const idx = Number(sel.getAttribute('data-batch-client'));
-      if (state.batchItems[idx]) {
-        state.batchItems[idx].clientId = Number(sel.value);
-        renderBatchQueue();
-      }
+    document.getElementById('batch-queue-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-batch-pick-client]');
+      if (!btn) return;
+      const idx = Number(btn.getAttribute('data-batch-pick-client'));
+      const item = state.batchItems[idx];
+      if (!item) return;
+      openClientPicker({
+        title: `Asignar Cliente · ${item.docNumber || item.file.name}`,
+        selectedId: item.clientId || 0,
+        allowAll: false,
+        onSelect: (cli) => {
+          if (state.batchItems[idx]) {
+            state.batchItems[idx].clientId = cli ? Number(cli.id) : 0;
+            renderBatchQueue();
+          }
+        },
+      });
     });
 
     document.getElementById('btn-run-batch-upload').addEventListener('click', async () => {
@@ -2457,6 +2661,12 @@
         geoControllers['adoc-new']?.getValues();
         const err = document.getElementById('admin-doc-error');
         err.classList.add('hidden');
+        const mode = formEl.querySelector('input[name="client_mode"]:checked')?.value || 'existing';
+        if (!state.editingDocId && mode === 'existing' && Number(document.getElementById('adoc-client-id').value) <= 0) {
+          err.textContent = 'Debes buscar y seleccionar un cliente antes de subir el documento.';
+          err.classList.remove('hidden');
+          return;
+        }
         const formData = new FormData(formEl);
         const action = state.editingDocId ? 'admin_update_document' : 'admin_create_document';
         const res = await api(action, { method: 'POST', formData });
@@ -2571,6 +2781,11 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const picker = document.getElementById('client-picker-modal');
+        if (picker && !picker.classList.contains('hidden')) {
+          closeModal('client-picker-modal');
+          return;
+        }
         const chg = document.getElementById('change-password-modal');
         if (chg && !chg.classList.contains('hidden')) {
           closeModal('change-password-modal');

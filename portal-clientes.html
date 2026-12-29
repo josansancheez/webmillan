@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261228222324" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261228222324" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261228222324" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261228222324" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229163010" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229163010" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229163010" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229163010" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261228222324" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229163010" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -574,11 +574,18 @@
           </div>
 
           <!-- Filtro extra por cliente (solo Admin) -->
-          <div id="admin-client-filter-row" class="hidden pt-2 border-t border-[#F3F4F6] flex items-center gap-3">
-            <label for="filter-client" class="text-xs font-extrabold uppercase text-[#52525B] shrink-0">Filtrar por cliente:</label>
-            <select id="filter-client" class="px-3 py-2 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-xs sm:text-sm font-semibold max-w-xs w-full">
-              <option value="0">Todos los clientes</option>
-            </select>
+          <div id="admin-client-filter-row" class="hidden pt-2 border-t border-[#F3F4F6] flex flex-wrap items-center gap-2.5">
+            <span class="text-xs font-extrabold uppercase text-[#52525B] shrink-0">Filtrar por cliente:</span>
+            <input type="hidden" id="filter-client" value="0" />
+            <div class="flex items-center gap-1.5 max-w-md w-full">
+              <button id="btn-pick-filter-client" type="button" class="flex-1 min-w-0 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] hover:bg-white hover:border-[#111111] transition-colors text-left cursor-pointer">
+                <span id="filter-client-label" class="text-xs sm:text-sm font-semibold text-[#18181B] truncate">Todos los clientes</span>
+                <svg class="w-4 h-4 text-[#71717A] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              </button>
+              <button id="btn-clear-filter-client" type="button" title="Mostrar todos los clientes" class="hidden px-2.5 py-2 rounded-xl border border-[#D1D5DB] bg-[#F4F4F5] hover:bg-[#E4E4E7] text-xs font-extrabold text-[#3F3F46] cursor-pointer shrink-0">
+                ×
+              </button>
+            </div>
           </div>
         </div>
 
@@ -928,7 +935,17 @@
           </div>
 
           <div id="adoc-existing-client-box">
-            <select id="adoc-client-id" name="client_id" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm font-semibold"></select>
+            <input type="hidden" id="adoc-client-id" name="client_id" value="0" />
+            <button id="btn-pick-adoc-client" type="button" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white hover:border-[#111111] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer">
+              <div class="min-w-0">
+                <p id="adoc-client-picker-title" class="text-sm font-bold text-[#71717A] truncate">Buscar y seleccionar cliente por CIF/DNI o nombre...</p>
+                <p id="adoc-client-picker-sub" class="hidden text-[11px] font-mono text-[#52525B] truncate mt-0.5"></p>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F4F4F5] text-[#111111] text-[11px] font-extrabold shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <span>Buscar</span>
+              </span>
+            </button>
           </div>
 
           <div id="adoc-new-client-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1541,6 +1558,36 @@
     </div>
   </div>
 
+  <!-- MODAL BUSCADOR / SELECTOR DE CLIENTE (ADMIN / EMPLEADO) -->
+  <div id="client-picker-modal" class="hidden fixed inset-0 z-[60] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="client-picker-title">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-[#E5E7EB] overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 id="client-picker-title" class="text-base font-extrabold">Seleccionar Cliente</h3>
+          <p class="text-xs text-gray-300">Busca por razón social, nombre, CIF/DNI, código de cliente o correo.</p>
+        </div>
+        <button type="button" data-close-modal="client-picker-modal" aria-label="Cerrar selector de cliente" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-4 border-b border-[#E5E7EB] bg-[#F9FAFB] space-y-2.5 shrink-0">
+        <div class="relative">
+          <svg class="w-4 h-4 text-[#71717A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="client-picker-search" type="search" autocomplete="off" placeholder="Escribe CIF/DNI, nombre, código o email..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#D1D5DB] bg-white focus:border-[#111111] focus:outline-none text-sm font-medium" />
+        </div>
+        <div class="flex items-center justify-between gap-2 text-[11px] text-[#71717A]">
+          <span id="client-picker-count" class="font-bold">0 clientes</span>
+          <button id="client-picker-all-btn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-[#EDEDEF] hover:bg-[#E4E4E7] text-[#111111] font-extrabold cursor-pointer">
+            Mostrar todos los clientes
+          </button>
+        </div>
+      </div>
+
+      <div id="client-picker-list" class="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#F3F4F6] p-2"></div>
+    </div>
+  </div>
+
   <!-- TOASTS -->
   <div id="portal-toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
@@ -1559,10 +1606,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261228222324"></script>
+  <script src="assets/js/geo-data.js?v=20261229163010"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261228222324"></script>
-  <script src="assets/js/portal.js?v=20261228222324"></script>
+  <script src="assets/js/main.js?v=20261229163010"></script>
+  <script src="assets/js/portal.js?v=20261229163010"></script>
 </body>
 </html>
