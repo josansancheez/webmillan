@@ -479,6 +479,10 @@ function initSchemaAndSeed(PDO $pdo): void
         'failed_login_attempts' => "ALTER TABLE users ADD COLUMN failed_login_attempts INTEGER NOT NULL DEFAULT 0",
         'locked_until'          => "ALTER TABLE users ADD COLUMN locked_until TEXT NOT NULL DEFAULT ''",
         'privacy_accepted_at'   => "ALTER TABLE users ADD COLUMN privacy_accepted_at TEXT NOT NULL DEFAULT ''",
+        'internal_notes'        => "ALTER TABLE users ADD COLUMN internal_notes TEXT NOT NULL DEFAULT ''",
+        'email_direct_link'     => "ALTER TABLE users ADD COLUMN email_direct_link INTEGER NOT NULL DEFAULT 1",
+        'can_view_stats'        => "ALTER TABLE users ADD COLUMN can_view_stats INTEGER NOT NULL DEFAULT 0",
+        'staff_sede'            => "ALTER TABLE users ADD COLUMN staff_sede TEXT NOT NULL DEFAULT 'Ambas Sedes'",
     ];
     foreach ($userMigrations as $col => $sql) {
         if (!in_array($col, $colNames, true)) {
@@ -528,6 +532,9 @@ function initSchemaAndSeed(PDO $pdo): void
     $docCols = array_column($pdo->query("PRAGMA table_info(documents)")->fetchAll(), 'name');
     if (!in_array('first_seen_at', $docCols, true)) {
         $pdo->exec("ALTER TABLE documents ADD COLUMN first_seen_at TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('internal_notes', $docCols, true)) {
+        $pdo->exec("ALTER TABLE documents ADD COLUMN internal_notes TEXT NOT NULL DEFAULT ''");
     }
 
     $pdo->exec("
@@ -843,7 +850,8 @@ function getAuthenticatedUser(PDO $pdo): ?array
     $stmt = $pdo->prepare(
         'SELECT id, name, company, client_code, cif, address, street, postal_code, city, province, country,
                 phone, email, role, client_type, is_active,
-                email_notifications, session_timeout, theme, password_set, privacy_accepted_at, created_at
+                email_notifications, email_direct_link, can_view_stats, staff_sede,
+                session_timeout, theme, password_set, privacy_accepted_at, created_at
          FROM users WHERE id = ?'
     );
     $stmt->execute([(int) $userId]);
@@ -856,6 +864,9 @@ function getAuthenticatedUser(PDO $pdo): ?array
 
     $user['is_active'] = (int) $user['is_active'] === 1;
     $user['email_notifications'] = (int) $user['email_notifications'] === 1;
+    $user['email_direct_link'] = !isset($user['email_direct_link']) || (int) $user['email_direct_link'] === 1;
+    $user['can_view_stats'] = ($user['role'] === 'admin') || ((int) ($user['can_view_stats'] ?? 0) === 1);
+    $user['staff_sede'] = $user['staff_sede'] ?: 'Ambas Sedes';
     $user['password_set'] = (int) $user['password_set'] === 1;
     $user['theme'] = ($user['theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
     $user['session_timeout'] = in_array($user['session_timeout'] ?? '', SESSION_TIMEOUTS, true)
@@ -1193,6 +1204,9 @@ try {
             $phone = cleanText($body['phone'] ?? '', 30);
             $email = strtolower(cleanText($body['email'] ?? $user['email'], 160));
             $emailNotif = !empty($body['email_notifications']) ? 1 : 0;
+            $emailDirectLink = array_key_exists('email_direct_link', $body)
+                ? (!empty($body['email_direct_link']) ? 1 : 0)
+                : (!empty($user['email_direct_link']) ? 1 : 0);
             $sessionTimeout = cleanText($body['session_timeout'] ?? $user['session_timeout'] ?? '1w', 20);
             if (!in_array($sessionTimeout, SESSION_TIMEOUTS, true)) {
                 $sessionTimeout = '1w';
@@ -1222,11 +1236,11 @@ try {
                 if (strlen($newPass) < 6) {
                     respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
                 }
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ?, password_hash = ?, password_set = 1 WHERE id = ?')
-                    ->execute([$name, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $emailNotif, $sessionTimeout, $theme, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, email_notifications = ?, email_direct_link = ?, session_timeout = ?, theme = ?, password_hash = ?, password_set = 1 WHERE id = ?')
+                    ->execute([$name, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $emailNotif, $emailDirectLink, $sessionTimeout, $theme, password_hash($newPass, PASSWORD_DEFAULT), (int) $user['id']]);
             } else {
-                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, email_notifications = ?, session_timeout = ?, theme = ? WHERE id = ?')
-                    ->execute([$name, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $emailNotif, $sessionTimeout, $theme, (int) $user['id']]);
+                $pdo->prepare('UPDATE users SET name = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, email_notifications = ?, email_direct_link = ?, session_timeout = ?, theme = ? WHERE id = ?')
+                    ->execute([$name, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $emailNotif, $emailDirectLink, $sessionTimeout, $theme, (int) $user['id']]);
             }
 
             if ($email !== strtolower((string) $user['email'])) {
@@ -1344,6 +1358,12 @@ try {
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
             $documents = $stmt->fetchAll();
+            if (!$isStaff) {
+                foreach ($documents as &$docRow) {
+                    unset($docRow['internal_notes']);
+                }
+                unset($docRow);
+            }
 
             // Años disponibles y KPIs sobre el conjunto del usuario (o global si staff)
             $baseSql = $isStaff
@@ -1798,7 +1818,7 @@ try {
             requireStaff($pdo);
             $stmt = $pdo->query("
                 SELECT u.id, u.name, u.client_code, u.cif, u.address, u.street, u.postal_code, u.city, u.province, u.country,
-                       u.phone, u.email, u.client_type, u.is_active,
+                       u.phone, u.email, u.client_type, u.is_active, u.internal_notes,
                        u.email_notifications, u.password_set, u.privacy_accepted_at, u.created_at,
                        COUNT(d.id) AS doc_count
                 FROM users u
@@ -1821,6 +1841,7 @@ try {
             $addr = parseAddressFields($body);
             $phone = cleanText($body['phone'] ?? '', 30);
             $email = strtolower(cleanText($body['email'] ?? '', 160));
+            $internalNotes = cleanText($body['internal_notes'] ?? '', 1500);
             $clientType = cleanText($body['client_type'] ?? 'Profesional', 30);
             if (!in_array($clientType, CLIENT_TYPES, true)) {
                 $clientType = 'Profesional';
@@ -1849,9 +1870,9 @@ try {
             }
 
             $pdo->prepare('
-                INSERT INTO users (name, company, client_code, cif, address, street, postal_code, city, province, country, phone, email, client_type, password_hash, role, email_notifications, password_set)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
-            ')->execute([$name, $name, $clientCode, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $clientType]);
+                INSERT INTO users (name, company, client_code, cif, address, street, postal_code, city, province, country, phone, email, client_type, internal_notes, password_hash, role, email_notifications, password_set)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "", "cliente", 1, 0)
+            ')->execute([$name, $name, $clientCode, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $clientType, $internalNotes]);
             $newClientId = (int) $pdo->lastInsertId();
 
             logActivity($pdo, $staffActor, 'Cliente creado', "{$name} ({$cif} · {$email})");
@@ -1870,6 +1891,7 @@ try {
             $addr = parseAddressFields($body);
             $phone = cleanText($body['phone'] ?? '', 30);
             $email = strtolower(cleanText($body['email'] ?? '', 160));
+            $internalNotes = cleanText($body['internal_notes'] ?? '', 1500);
             $clientType = cleanText($body['client_type'] ?? 'Profesional', 30);
             if (!in_array($clientType, CLIENT_TYPES, true)) {
                 $clientType = 'Profesional';
@@ -1900,8 +1922,8 @@ try {
                 respond(['ok' => false, 'error' => "Ya existe otro cliente con el CIF/DNI {$cif} ({$dupCifRow['name']}). No se permiten duplicados."], 409);
             }
 
-            $pdo->prepare("UPDATE users SET name = ?, client_code = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, client_type = ? WHERE id = ? AND role = 'cliente'")
-                ->execute([$name, $clientCode, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $clientType, $cid]);
+            $pdo->prepare("UPDATE users SET name = ?, client_code = ?, cif = ?, address = ?, street = ?, postal_code = ?, city = ?, province = ?, country = ?, phone = ?, email = ?, client_type = ?, internal_notes = ? WHERE id = ? AND role = 'cliente'")
+                ->execute([$name, $clientCode, $cif, $addr['address'], $addr['street'], $addr['postal_code'], $addr['city'], $addr['province'], $addr['country'], $phone, $email, $clientType, $internalNotes, $cid]);
             respond(['ok' => true, 'message' => 'Datos del cliente actualizados correctamente.']);
 
         case 'admin_toggle_client':
@@ -2096,6 +2118,7 @@ try {
             }
             $amount = round((float) $rawAmount, 2);
             $notes = cleanText($_POST['notes'] ?? '', 1200);
+            $internalNotes = cleanText($_POST['internal_notes'] ?? '', 1500);
             $displayTitle = $title !== '' ? $title : "{$docType} {$docNumber}";
 
             $fileInfo = handleUploadedPdf($docNumber, [
@@ -2114,8 +2137,8 @@ try {
 
             $pdo->prepare("
                 INSERT INTO documents
-                    (user_id, doc_number, doc_type, title, doc_date, amount, status, sede, notes, file_name, original_name, file_size, is_seen_by_client)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                    (user_id, doc_number, doc_type, title, doc_date, amount, status, sede, notes, internal_notes, file_name, original_name, file_size, is_seen_by_client)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
             ")->execute([
                 $clientId,
                 $docNumber,
@@ -2126,6 +2149,7 @@ try {
                 $status,
                 $sede,
                 $notes,
+                $internalNotes,
                 $fileInfo['file_name'],
                 $fileInfo['original_name'],
                 $fileInfo['file_size'],
@@ -2147,6 +2171,10 @@ try {
                 $extraFirst = $clientCreatedNow
                     ? "\n\nHemos creado tu Área de Cliente con este correo electrónico. Para entrar por primera vez, accede al Portal de Clientes y pulsa en \"Solicitar Contraseña\" para recibir tu código de activación."
                     : '';
+                $portalLink = 'https://millanchiclana.com/portal-clientes';
+                if (!isset($clientRow['email_direct_link']) || (int) $clientRow['email_direct_link'] === 1) {
+                    $portalLink .= '?doc=' . $docId;
+                }
                 $emailBody = "Hola {$clientRow['name']},\n\n"
                     . "Tienes un nuevo documento disponible en tu Portal de Clientes de Millán Chiclana:\n"
                     . "- Tipo: {$docType}\n"
@@ -2155,7 +2183,7 @@ try {
                     . "- Fecha: {$docDate}\n"
                     . "- Importe: " . number_format($amount, 2, ',', '.') . " €\n"
                     . $extraFirst . "\n\n"
-                    . "Accede al portal en: https://millanchiclana.com/portal-clientes\n\n"
+                    . "Accede al portal en: {$portalLink}\n\n"
                     . "Millán Chiclana · Tel. 956 53 61 04";
                 $emailSent = sendPortalEmail($clientRow['email'], "Nuevo {$docType} disponible ({$docNumber}) — Millán Chiclana", $emailBody);
             }
@@ -2221,6 +2249,9 @@ try {
             }
             $amount = round((float) $rawAmount, 2);
             $notes = cleanText($_POST['notes'] ?? $existing['notes'], 1200);
+            $internalNotes = array_key_exists('internal_notes', $_POST)
+                ? cleanText($_POST['internal_notes'], 1500)
+                : (string) ($existing['internal_notes'] ?? '');
 
             $fileInfo = handleUploadedPdf($docNumber, [], false);
             $fileName = $existing['file_name'];
@@ -2239,10 +2270,10 @@ try {
 
             $pdo->prepare("
                 UPDATE documents
-                SET doc_number = ?, doc_type = ?, title = ?, doc_date = ?, amount = ?, status = ?, sede = ?, notes = ?,
+                SET doc_number = ?, doc_type = ?, title = ?, doc_date = ?, amount = ?, status = ?, sede = ?, notes = ?, internal_notes = ?,
                     file_name = ?, original_name = ?, file_size = ?, updated_at = datetime('now')
                 WHERE id = ?
-            ")->execute([$docNumber, $docType, $title, $docDate, $amount, $status, $sede, $notes, $fileName, $origName, $fileSize, $id]);
+            ")->execute([$docNumber, $docType, $title, $docDate, $amount, $status, $sede, $notes, $internalNotes, $fileName, $origName, $fileSize, $id]);
 
             // Notificar automáticamente al cliente si una factura pasa a estado Pagada
             $notifiedPaid = false;
@@ -2467,6 +2498,374 @@ try {
             }
             logActivity($pdo, $adminActor, 'Ajustes actualizados', 'Configuración de IBAN, Banner y Correo');
             respond(['ok' => true, 'message' => 'Ajustes del portal guardados correctamente.']);
+
+        // ====================================================================
+        // PANEL DE EMPLEADOS (SOLO ADMINISTRADOR)
+        // ====================================================================
+        case 'admin_list_staff':
+            requireAdmin($pdo);
+            $stmt = $pdo->query("
+                SELECT id, name, email, phone, staff_sede, can_view_stats, is_active, created_at
+                FROM users
+                WHERE role = 'empleado'
+                ORDER BY name ASC
+            ");
+            $rows = $stmt->fetchAll();
+            foreach ($rows as &$r) {
+                $r['is_active'] = (int) $r['is_active'] === 1;
+                $r['can_view_stats'] = (int) $r['can_view_stats'] === 1;
+                $r['staff_sede'] = $r['staff_sede'] ?: 'Ambas Sedes';
+            }
+            unset($r);
+            respond(['ok' => true, 'staff' => $rows]);
+
+        case 'admin_create_staff':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $name = cleanText($body['name'] ?? '', 140);
+            $email = strtolower(cleanText($body['email'] ?? '', 160));
+            $phone = cleanText($body['phone'] ?? '', 30);
+            $sede = cleanText($body['staff_sede'] ?? 'Ambas Sedes', 60);
+            if (!in_array($sede, DOC_SEDES, true)) {
+                $sede = 'Ambas Sedes';
+            }
+            $canStats = !empty($body['can_view_stats']) ? 1 : 0;
+            $pass = (string) ($body['password'] ?? '');
+
+            if (mb_strlen($name) < 2) {
+                respond(['ok' => false, 'error' => 'El nombre completo del empleado es obligatorio.'], 422);
+            }
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                respond(['ok' => false, 'error' => 'Introduce un correo electrónico válido para el empleado.'], 422);
+            }
+            if (strlen($pass) < 6) {
+                respond(['ok' => false, 'error' => 'La contraseña inicial debe tener al menos 6 caracteres.'], 422);
+            }
+
+            $dup = $pdo->prepare('SELECT id, name FROM users WHERE email = ?');
+            $dup->execute([$email]);
+            if ($dupRow = $dup->fetch()) {
+                respond(['ok' => false, 'error' => "Ya existe una cuenta registrada con el correo {$email} ({$dupRow['name']})."], 409);
+            }
+
+            $pdo->prepare("
+                INSERT INTO users (name, company, cif, address, phone, email, password_hash, role, staff_sede, can_view_stats, email_notifications, password_set, is_active)
+                VALUES (?, 'Millán Servicios Montajes e Interiorismos S.L.', 'B72232101', 'Av. Bahía de Algeciras N23, 11130 Chiclana de la Frontera', ?, ?, ?, 'empleado', ?, ?, 1, 1, 1)
+            ")->execute([$name, $phone, $email, password_hash($pass, PASSWORD_DEFAULT), $sede, $canStats]);
+            $newStaffId = (int) $pdo->lastInsertId();
+
+            logActivity($pdo, $adminActor, 'Empleado creado', "{$name} ({$email} · {$sede})");
+            respond(['ok' => true, 'id' => $newStaffId, 'message' => "Empleado \"{$name}\" creado correctamente."], 201);
+
+        case 'admin_update_staff':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $sid = (int) ($body['id'] ?? 0);
+            $name = cleanText($body['name'] ?? '', 140);
+            $email = strtolower(cleanText($body['email'] ?? '', 160));
+            $phone = cleanText($body['phone'] ?? '', 30);
+            $sede = cleanText($body['staff_sede'] ?? 'Ambas Sedes', 60);
+            if (!in_array($sede, DOC_SEDES, true)) {
+                $sede = 'Ambas Sedes';
+            }
+            $canStats = !empty($body['can_view_stats']) ? 1 : 0;
+            $pass = (string) ($body['password'] ?? '');
+
+            if ($sid <= 0) {
+                respond(['ok' => false, 'error' => 'Empleado no válido.'], 422);
+            }
+            if (mb_strlen($name) < 2) {
+                respond(['ok' => false, 'error' => 'El nombre completo del empleado es obligatorio.'], 422);
+            }
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                respond(['ok' => false, 'error' => 'Introduce un correo electrónico válido.'], 422);
+            }
+            $dup = $pdo->prepare('SELECT id, name FROM users WHERE email = ? AND id != ?');
+            $dup->execute([$email, $sid]);
+            if ($dupRow = $dup->fetch()) {
+                respond(['ok' => false, 'error' => "Ya existe otro usuario con el correo {$email} ({$dupRow['name']})."], 409);
+            }
+
+            if ($pass !== '') {
+                if (strlen($pass) < 6) {
+                    respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 6 caracteres.'], 422);
+                }
+                $pdo->prepare("UPDATE users SET name = ?, email = ?, phone = ?, staff_sede = ?, can_view_stats = ?, password_hash = ?, password_set = 1 WHERE id = ? AND role = 'empleado'")
+                    ->execute([$name, $email, $phone, $sede, $canStats, password_hash($pass, PASSWORD_DEFAULT), $sid]);
+            } else {
+                $pdo->prepare("UPDATE users SET name = ?, email = ?, phone = ?, staff_sede = ?, can_view_stats = ? WHERE id = ? AND role = 'empleado'")
+                    ->execute([$name, $email, $phone, $sede, $canStats, $sid]);
+            }
+
+            logActivity($pdo, $adminActor, 'Empleado editado', "{$name} ({$email})");
+            respond(['ok' => true, 'message' => 'Datos del empleado actualizados correctamente.']);
+
+        case 'admin_toggle_staff':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $sid = (int) ($body['id'] ?? 0);
+            $active = !empty($body['is_active']) ? 1 : 0;
+            $pdo->prepare("UPDATE users SET is_active = ? WHERE id = ? AND role = 'empleado'")->execute([$active, $sid]);
+            logActivity($pdo, $adminActor, $active ? 'Empleado reactivado' : 'Empleado desactivado', "ID #{$sid}");
+            respond(['ok' => true, 'message' => $active ? 'Acceso del empleado reactivado.' : 'Acceso del empleado desactivado.']);
+
+        case 'admin_delete_staff':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $sid = (int) ($body['id'] ?? 0);
+            $st = $pdo->prepare("SELECT id, name, email FROM users WHERE id = ? AND role = 'empleado'");
+            $st->execute([$sid]);
+            $emp = $st->fetch();
+            if (!$emp) {
+                respond(['ok' => false, 'error' => 'Empleado no encontrado.'], 404);
+            }
+            $pdo->prepare("DELETE FROM users WHERE id = ? AND role = 'empleado'")->execute([$sid]);
+            logActivity($pdo, $adminActor, 'Empleado eliminado', "{$emp['name']} ({$emp['email']})");
+            respond(['ok' => true, 'message' => "Empleado \"{$emp['name']}\" eliminado correctamente."]);
+
+        // ====================================================================
+        // ESTADÍSTICAS INTERNAS (ADMIN + EMPLEADOS AUTORIZADOS)
+        // ====================================================================
+        case 'admin_stats':
+            $staffActor = requireStaff($pdo);
+            if ($staffActor['role'] !== 'admin' && empty($staffActor['can_view_stats'])) {
+                respond(['ok' => false, 'error' => 'No tienes permiso para ver las estadísticas. Solicita acceso al Administrador.'], 403);
+            }
+            $year = cleanText($_GET['year'] ?? 'all', 10);
+            $yearsRows = $pdo->query("SELECT DISTINCT strftime('%Y', doc_date) AS yr FROM documents WHERE doc_date != '' ORDER BY yr DESC")->fetchAll();
+            $years = array_values(array_filter(array_column($yearsRows, 'yr')));
+
+            $where = '';
+            $params = [];
+            if ($year !== '' && $year !== 'all' && preg_match('/^\d{4}$/', $year)) {
+                $where = "WHERE strftime('%Y', d.doc_date) = ?";
+                $params[] = $year;
+            } else {
+                $year = 'all';
+            }
+
+            $stmt = $pdo->prepare("
+                SELECT d.doc_type, d.doc_date, d.amount, d.status, d.sede, d.user_id,
+                       u.name AS client_name, u.cif AS client_cif
+                FROM documents d
+                JOIN users u ON u.id = d.user_id
+                {$where}
+            ");
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll();
+
+            $totalInvoiced = 0.0;
+            $totalPaid = 0.0;
+            $totalPending = 0.0;
+            $invoiceCount = 0;
+            $monthly = [];
+            for ($m = 1; $m <= 12; $m++) {
+                $key = str_pad((string) $m, 2, '0', STR_PAD_LEFT);
+                $monthly[$key] = ['month' => $key, 'invoiced' => 0.0, 'paid' => 0.0, 'pending' => 0.0, 'count' => 0];
+            }
+            $bySede = [];
+            $byType = [];
+            $byClient = [];
+
+            foreach ($rows as $r) {
+                $amt = (float) $r['amount'];
+                $isInv = in_array($r['doc_type'], INVOICE_DOC_TYPES, true);
+                $isPayable = in_array($r['doc_type'], PAYABLE_INVOICE_TYPES, true);
+                $mm = substr((string) $r['doc_date'], 5, 2);
+
+                if ($isInv) {
+                    $totalInvoiced += $amt;
+                    $invoiceCount++;
+                    if ($r['status'] === 'Pagada') {
+                        $totalPaid += $amt;
+                    } elseif ($isPayable && $r['status'] === 'Pendiente') {
+                        $totalPending += $amt;
+                    }
+                    if (isset($monthly[$mm])) {
+                        $monthly[$mm]['invoiced'] += $amt;
+                        if ($r['status'] === 'Pagada') {
+                            $monthly[$mm]['paid'] += $amt;
+                        } elseif ($isPayable && $r['status'] === 'Pendiente') {
+                            $monthly[$mm]['pending'] += $amt;
+                        }
+                        $monthly[$mm]['count']++;
+                    }
+                }
+
+                $sedeKey = $r['sede'] ?: 'Sin sede';
+                if (!isset($bySede[$sedeKey])) {
+                    $bySede[$sedeKey] = ['sede' => $sedeKey, 'invoiced' => 0.0, 'docs' => 0];
+                }
+                $bySede[$sedeKey]['docs']++;
+                if ($isInv) {
+                    $bySede[$sedeKey]['invoiced'] += $amt;
+                }
+
+                $typeKey = $r['doc_type'];
+                if (!isset($byType[$typeKey])) {
+                    $byType[$typeKey] = ['type' => $typeKey, 'count' => 0, 'amount' => 0.0];
+                }
+                $byType[$typeKey]['count']++;
+                $byType[$typeKey]['amount'] += $amt;
+
+                $cid = (int) $r['user_id'];
+                if (!isset($byClient[$cid])) {
+                    $byClient[$cid] = [
+                        'id'       => $cid,
+                        'name'     => $r['client_name'],
+                        'cif'      => $r['client_cif'] ?? '',
+                        'docs'     => 0,
+                        'invoiced' => 0.0,
+                        'pending'  => 0.0,
+                    ];
+                }
+                $byClient[$cid]['docs']++;
+                if ($isInv) {
+                    $byClient[$cid]['invoiced'] += $amt;
+                    if ($isPayable && $r['status'] === 'Pendiente') {
+                        $byClient[$cid]['pending'] += $amt;
+                    }
+                }
+            }
+
+            foreach ($monthly as &$mItem) {
+                $mItem['invoiced'] = round($mItem['invoiced'], 2);
+                $mItem['paid'] = round($mItem['paid'], 2);
+                $mItem['pending'] = round($mItem['pending'], 2);
+            }
+            unset($mItem);
+
+            $sedeList = array_values($bySede);
+            usort($sedeList, fn($a, $b) => $b['invoiced'] <=> $a['invoiced']);
+            foreach ($sedeList as &$sItem) {
+                $sItem['invoiced'] = round($sItem['invoiced'], 2);
+            }
+            unset($sItem);
+
+            $typeList = array_values($byType);
+            usort($typeList, fn($a, $b) => $b['count'] <=> $a['count']);
+            foreach ($typeList as &$tItem) {
+                $tItem['amount'] = round($tItem['amount'], 2);
+            }
+            unset($tItem);
+
+            $clientList = array_values($byClient);
+            usort($clientList, fn($a, $b) => $b['invoiced'] <=> $a['invoiced']);
+            $topClients = array_slice($clientList, 0, 10);
+            foreach ($topClients as &$cItem) {
+                $cItem['invoiced'] = round($cItem['invoiced'], 2);
+                $cItem['pending'] = round($cItem['pending'], 2);
+            }
+            unset($cItem);
+
+            $totalClients = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'cliente'")->fetchColumn();
+            $activeClients = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'cliente' AND password_set = 1 AND is_active = 1")->fetchColumn();
+
+            respond([
+                'ok'            => true,
+                'years'         => $years,
+                'selected_year' => $year,
+                'summary'       => [
+                    'total_invoiced' => round($totalInvoiced, 2),
+                    'total_paid'     => round($totalPaid, 2),
+                    'total_pending'  => round($totalPending, 2),
+                    'avg_invoice'    => $invoiceCount > 0 ? round($totalInvoiced / $invoiceCount, 2) : 0.0,
+                    'invoice_count'  => $invoiceCount,
+                    'docs_count'     => count($rows),
+                    'total_clients'  => $totalClients,
+                    'active_clients' => $activeClients,
+                ],
+                'monthly'       => array_values($monthly),
+                'by_sede'       => $sedeList,
+                'by_type'       => $typeList,
+                'top_clients'   => $topClients,
+            ]);
+
+        // ====================================================================
+        // COPIA DE SEGURIDAD COMPLETA EN 1 CLIC (SOLO ADMINISTRADOR)
+        // ====================================================================
+        case 'admin_download_backup':
+            $adminActor = requireAdmin($pdo);
+            if (!class_exists('ZipArchive')) {
+                respond(['ok' => false, 'error' => 'La extensión ZIP no está disponible en este servidor PHP.'], 500);
+            }
+
+            $tmpZip = tempnam(sys_get_temp_dir(), 'millan_bkp_zip_');
+            $tmpDb  = tempnam(sys_get_temp_dir(), 'millan_bkp_db_');
+            @unlink($tmpDb); // SQLite VACUUM INTO requiere que el archivo destino no exista
+
+            $dbCopied = false;
+            try {
+                $pdo->exec("VACUUM INTO " . $pdo->quote($tmpDb));
+                $dbCopied = is_file($tmpDb);
+            } catch (Throwable $e) {
+                $dbCopied = @copy(PORTAL_DB_PATH, $tmpDb);
+            }
+
+            $zip = new ZipArchive();
+            if (!$dbCopied || $zip->open($tmpZip, ZipArchive::OVERWRITE) !== true) {
+                @unlink($tmpDb);
+                @unlink($tmpZip);
+                respond(['ok' => false, 'error' => 'No se pudo generar el archivo de copia de seguridad.'], 500);
+            }
+
+            $zip->addFile($tmpDb, 'data/portal_docs.sqlite');
+
+            $pdfDir = pdfStorageDir();
+            $pdfCount = 0;
+            if (is_dir($pdfDir)) {
+                $files = scandir($pdfDir);
+                foreach ($files as $f) {
+                    if ($f === '.' || $f === '..' || $f[0] === '.') {
+                        continue;
+                    }
+                    $full = $pdfDir . '/' . $f;
+                    if (is_file($full)) {
+                        $zip->addFile($full, 'data/pdfs/' . $f);
+                        $pdfCount++;
+                    }
+                }
+            }
+
+            $totalClients = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'cliente'")->fetchColumn();
+            $totalDocs    = (int) $pdo->query("SELECT COUNT(*) FROM documents")->fetchColumn();
+            $readme = "COPIA DE SEGURIDAD — PORTAL DE CLIENTES MILLÁN CHICLANA\n"
+                . "=======================================================\n"
+                . "Fecha de generación: " . date('Y-m-d H:i:s') . "\n"
+                . "Generada por: {$adminActor['name']} ({$adminActor['email']})\n"
+                . "Clientes registrados: {$totalClients}\n"
+                . "Documentos registrados: {$totalDocs}\n"
+                . "Archivos PDF incluidos: {$pdfCount}\n\n"
+                . "CÓMO RESTAURAR EN ARSYS:\n"
+                . "1. Descomprime este ZIP.\n"
+                . "2. Sube la carpeta data/ (portal_docs.sqlite y pdfs/) a la raíz de la web sustituyendo la existente.\n"
+                . "3. Verifica que data/.htaccess esté presente y que PHP tenga permiso de escritura en data/.\n";
+            $zip->addFromString('README_BACKUP.txt', $readme);
+            $zip->close();
+            @unlink($tmpDb);
+
+            logActivity($pdo, $adminActor, 'Copia de seguridad', "Backup completo ZIP ({$totalClients} clientes, {$pdfCount} PDFs)");
+
+            $filename = 'Millan_Backup_' . date('Y-m-d_Hi') . '.zip';
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="' . $filename . '"');
+            header('Content-Length: ' . filesize($tmpZip));
+            header('Cache-Control: no-store');
+            readfile($tmpZip);
+            @unlink($tmpZip);
+            exit;
 
         default:
             respond(['ok' => false, 'error' => 'Acción no reconocida.'], 400);

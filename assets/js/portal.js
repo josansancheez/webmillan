@@ -31,6 +31,9 @@
     inquiryFilter: 'all',
     editingInquiryId: null,
     deletingInquiryId: null,
+    staffList: [],
+    deletingStaffId: null,
+    pendingDirectDocId: Number(new URLSearchParams(window.location.search).get('doc') || 0) || null,
     staffPage: 1,
     staffPageSize: 25,
     selectedDocIds: new Set(),
@@ -42,6 +45,10 @@
 
   function isAdminUser() {
     return state.user && state.user.role === 'admin';
+  }
+
+  function canViewStats() {
+    return isAdminUser() || (isStaffUser() && Boolean(state.user?.can_view_stats));
   }
 
   function applyTheme(theme) {
@@ -353,9 +360,10 @@
   }
 
   const ALL_MODAL_IDS = [
-    'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'batch-upload-modal',
-    'zip-modal', 'reject-quote-modal', 'bank-transfer-modal', 'inquiry-modal',
-    'profile-modal', 'change-password-modal', 'delete-modal', 'client-picker-modal',
+    'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
+    'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
+    'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
+    'client-picker-modal',
   ];
 
   let lockedScrollY = 0;
@@ -559,6 +567,7 @@
             <td class="py-2.5 px-3 align-middle max-w-[240px]">
               <p class="font-semibold text-xs ${doc.title ? 'text-[#18181B]' : 'text-[#A1A1AA] italic'} truncate" title="${escapeHtml(doc.title || 'Sin comentario')}">${escapeHtml(doc.title || 'Sin comentario')}</p>
               <span class="block text-[10px] text-[#71717A]">${escapeHtml(doc.sede)}</span>
+              ${doc.internal_notes ? `<span class="mt-0.5 inline-block max-w-full truncate px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold" title="${escapeHtml(doc.internal_notes)}">Nota interna: ${escapeHtml(doc.internal_notes)}</span>` : ''}
             </td>
             <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap font-extrabold text-xs text-[#111111]">
               ${formatEuros(doc.amount)}
@@ -1287,6 +1296,7 @@
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${cType === 'Profesional' ? 'bg-[#111111] text-white' : 'bg-[#EDEDEF] text-[#3F3F46]'}">${escapeHtml(cType)}</span>
               </div>
               <p class="text-xs font-mono font-bold text-[#52525B] mt-0.5">${c.client_code ? 'Cód: ' + escapeHtml(c.client_code) + ' · ' : ''}CIF/DNI: ${escapeHtml(c.cif || '—')}</p>
+              ${c.internal_notes ? `<p class="mt-1 inline-block max-w-xs truncate px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold" title="${escapeHtml(c.internal_notes)}">Nota interna: ${escapeHtml(c.internal_notes)}</p>` : ''}
             </td>
             <td class="py-3.5 px-4 text-xs text-[#3F3F46] max-w-xs">${escapeHtml(c.address || '—')}</td>
             <td class="py-3.5 px-4 text-xs">
@@ -1573,6 +1583,7 @@
       document.getElementById('adoc-status').value = doc.status || '';
       document.getElementById('adoc-sede').value = doc.sede;
       document.getElementById('adoc-notes').value = doc.notes || '';
+      document.getElementById('adoc-internal-notes').value = doc.internal_notes || '';
     } else {
       document.getElementById('admin-doc-modal-title').textContent = 'Subir Nuevo Documento PDF';
       document.getElementById('adoc-submit-btn').textContent = 'Subir y Notificar al Cliente';
@@ -1582,6 +1593,8 @@
       syncClientPickerTriggers();
       document.getElementById('adoc-date').value = new Date().toISOString().slice(0, 10);
       document.getElementById('adoc-status').value = '';
+      document.getElementById('adoc-internal-notes').value = '';
+      document.getElementById('adoc-new-dup-alert')?.classList.add('hidden');
       document.getElementById('adoc-existing-client-box').classList.remove('hidden');
       document.getElementById('adoc-new-client-box').classList.add('hidden');
       geoControllers['adoc-new']?.setValues({ country: 'España', province: 'Cádiz', city: 'Chiclana de la Frontera' });
@@ -1723,27 +1736,273 @@
     runBtn.disabled = ready === 0;
   }
 
+  function findDuplicateClient(cifRaw, emailRaw, excludeId = 0) {
+    const cifNorm = String(cifRaw || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const emailNorm = String(emailRaw || '').trim().toLowerCase();
+    if (!cifNorm && !emailNorm) return null;
+    for (const c of state.clients || []) {
+      if (excludeId && Number(c.id) === Number(excludeId)) continue;
+      const cCif = String(c.cif || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      const cEmail = String(c.email || '').trim().toLowerCase();
+      if (cifNorm && cifNorm.length >= 6 && cCif && cCif === cifNorm) {
+        return { client: c, reason: `CIF/DNI ${c.cif}` };
+      }
+      if (emailNorm && emailNorm.includes('@') && cEmail && cEmail === emailNorm) {
+        return { client: c, reason: `correo ${c.email}` };
+      }
+    }
+    return null;
+  }
+
+  function updateAdocDuplicateAlert() {
+    const box = document.getElementById('adoc-new-dup-alert');
+    const txt = document.getElementById('adoc-new-dup-text');
+    const btn = document.getElementById('btn-use-dup-client');
+    if (!box || !txt || !btn) return;
+    const match = findDuplicateClient(
+      document.getElementById('adoc-new-cif')?.value,
+      document.getElementById('adoc-new-email')?.value
+    );
+    if (!match) {
+      box.classList.add('hidden');
+      btn.removeAttribute('data-client-id');
+      return;
+    }
+    txt.textContent = `Ya existe un cliente registrado con ese ${match.reason}: ${match.client.name}.`;
+    btn.setAttribute('data-client-id', String(match.client.id));
+    box.classList.remove('hidden');
+  }
+
+  function updateAcliDuplicateAlert() {
+    const box = document.getElementById('acli-dup-alert');
+    if (!box) return;
+    const excludeId = Number(document.getElementById('acli-id')?.value || 0);
+    const match = findDuplicateClient(
+      document.getElementById('acli-cif')?.value,
+      document.getElementById('acli-email')?.value,
+      excludeId
+    );
+    if (!match) {
+      box.classList.add('hidden');
+      box.textContent = '';
+      return;
+    }
+    box.textContent = `Aviso: ya existe otro cliente registrado con ese ${match.reason} (${match.client.name}). No se permiten duplicados.`;
+    box.classList.remove('hidden');
+  }
+
+  async function loadAdminStaff() {
+    if (!isAdminUser()) return;
+    const res = await api('admin_list_staff');
+    if (!res.ok) return;
+    state.staffList = res.staff || [];
+    renderAdminStaffTable();
+  }
+
+  function renderAdminStaffTable() {
+    const tbody = document.getElementById('admin-staff-tbody');
+    if (!tbody) return;
+    const list = state.staffList || [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-sm text-[#71717A]">No hay empleados dados de alta todavía. Pulsa "Nuevo Empleado" para crear uno.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list
+      .map((s) => `
+        <tr class="hover:bg-[#F9FAFB]">
+          <td class="py-3.5 px-5 font-extrabold text-[#111111]">${escapeHtml(s.name)}</td>
+          <td class="py-3.5 px-4 text-xs">
+            <p class="font-semibold text-[#18181B]">${escapeHtml(s.email)}</p>
+            <p class="text-[#52525B]">${escapeHtml(s.phone || 'Sin teléfono')}</p>
+          </td>
+          <td class="py-3.5 px-4 text-xs font-semibold text-[#3F3F46]">${escapeHtml(s.staff_sede || 'Ambas Sedes')}</td>
+          <td class="py-3.5 px-4">
+            ${s.can_view_stats
+              ? '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">Permitido</span>'
+              : '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-zinc-100 text-zinc-600 border border-zinc-200">Sin acceso</span>'}
+          </td>
+          <td class="py-3.5 px-4">
+            ${s.is_active
+              ? '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">Activo</span>'
+              : '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-red-50 text-red-700 border border-red-200">Desactivado</span>'}
+          </td>
+          <td class="py-3.5 px-5 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" data-staff-action="edit" data-id="${s.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Editar</button>
+              <button type="button" data-staff-action="toggle" data-id="${s.id}" data-active="${s.is_active ? '0' : '1'}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold ${s.is_active ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-800 bg-emerald-50 border-emerald-200'} border cursor-pointer">${s.is_active ? 'Desactivar' : 'Reactivar'}</button>
+              <button type="button" data-staff-action="delete" data-id="${s.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">Eliminar</button>
+            </div>
+          </td>
+        </tr>
+      `)
+      .join('');
+  }
+
+  function openAdminStaffModal(emp = null) {
+    document.getElementById('admin-staff-form').reset();
+    document.getElementById('admin-staff-error').classList.add('hidden');
+    if (emp) {
+      document.getElementById('admin-staff-modal-title').textContent = `Editar Empleado · ${emp.name}`;
+      document.getElementById('admin-staff-submit-btn').textContent = 'Guardar Cambios';
+      document.getElementById('astaff-id').value = String(emp.id);
+      document.getElementById('astaff-name').value = emp.name || '';
+      document.getElementById('astaff-email').value = emp.email || '';
+      document.getElementById('astaff-phone').value = emp.phone || '';
+      document.getElementById('astaff-sede').value = emp.staff_sede || 'Ambas Sedes';
+      document.getElementById('astaff-can-stats').checked = Boolean(emp.can_view_stats);
+      document.getElementById('astaff-pass-req').classList.add('hidden');
+      document.getElementById('astaff-pass-hint').classList.remove('hidden');
+    } else {
+      document.getElementById('admin-staff-modal-title').textContent = 'Nuevo Empleado';
+      document.getElementById('admin-staff-submit-btn').textContent = 'Crear Empleado';
+      document.getElementById('astaff-id').value = '';
+      document.getElementById('astaff-sede').value = 'Ambas Sedes';
+      document.getElementById('astaff-can-stats').checked = false;
+      document.getElementById('astaff-pass-req').classList.remove('hidden');
+      document.getElementById('astaff-pass-hint').classList.add('hidden');
+    }
+    openModal('admin-staff-modal');
+    setTimeout(() => document.getElementById('astaff-name').focus(), 40);
+  }
+
+  async function loadAdminStats(year = null) {
+    if (!canViewStats()) return;
+    const sel = document.getElementById('stats-year-select');
+    const chosenYear = year !== null ? year : (sel?.value || 'all');
+    const res = await api('admin_stats', { query: { year: chosenYear } });
+    if (!res.ok) {
+      showToast(res.error || 'No se pudieron cargar las estadísticas.', 'error');
+      return;
+    }
+    renderAdminStats(res);
+  }
+
+  function renderAdminStats(data) {
+    const sel = document.getElementById('stats-year-select');
+    if (sel) {
+      const years = data.years || [];
+      sel.innerHTML = '<option value="all">Todos los años</option>'
+        + years.map((y) => `<option value="${escapeHtml(y)}">Año ${escapeHtml(y)}</option>`).join('');
+      sel.value = data.selected_year || 'all';
+    }
+
+    const s = data.summary || {};
+    document.getElementById('st-total-invoiced').textContent = formatEuros(s.total_invoiced || 0);
+    document.getElementById('st-invoice-count').textContent = `${s.invoice_count || 0} facturas (${s.docs_count || 0} docs totales)`;
+    document.getElementById('st-total-paid').textContent = formatEuros(s.total_paid || 0);
+    const paidPct = s.total_invoiced > 0 ? Math.round((s.total_paid / s.total_invoiced) * 100) : 0;
+    document.getElementById('st-paid-pct').textContent = `${paidPct}% del total facturado`;
+    document.getElementById('st-total-pending').textContent = formatEuros(s.total_pending || 0);
+    document.getElementById('st-avg-invoice').textContent = `Ticket medio: ${formatEuros(s.avg_invoice || 0)}`;
+    document.getElementById('st-clients-count').textContent = String(s.total_clients || 0);
+    document.getElementById('st-clients-active').textContent = `${s.active_clients || 0} con clave activa`;
+
+    // Gráfico mensual
+    const monthly = data.monthly || [];
+    const maxVal = Math.max(1, ...monthly.map((m) => Number(m.invoiced) || 0));
+    const monthsShort = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const chartEl = document.getElementById('stats-monthly-chart');
+    chartEl.innerHTML = monthly
+      .map((m) => {
+        const val = Number(m.invoiced) || 0;
+        const pct = val > 0 ? Math.max(6, Math.round((val / maxVal) * 100)) : 2;
+        const mLabel = monthsShort[parseInt(m.month, 10)] || m.month;
+        return `
+          <div class="flex flex-col items-center justify-end h-full gap-1.5 group" title="${mLabel}: ${formatEuros(val)} (${m.count} facturas)">
+            <span class="text-[9px] sm:text-[10px] font-bold text-[#52525B] truncate max-w-full">${val > 0 ? Math.round(val) + '€' : ''}</span>
+            <div class="w-full flex-1 flex items-end">
+              <div class="w-full rounded-t-lg transition-all ${val > 0 ? 'bg-[#111111] group-hover:bg-emerald-600' : 'bg-[#F4F4F5]'}" style="height: ${pct}%"></div>
+            </div>
+            <span class="text-[10px] font-extrabold text-[#3F3F46]">${mLabel}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    // Comparativa por Sede
+    const sedeEl = document.getElementById('stats-by-sede');
+    const sedes = data.by_sede || [];
+    const maxSede = Math.max(1, ...sedes.map((x) => Number(x.invoiced) || 0));
+    sedeEl.innerHTML = sedes.length
+      ? sedes.map((x) => {
+          const pct = Math.max(4, Math.round(((Number(x.invoiced) || 0) / maxSede) * 100));
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-extrabold text-[#18181B]">${escapeHtml(x.sede)}</span>
+                <span class="font-extrabold text-[#111111]">${formatEuros(x.invoiced)} <span class="font-semibold text-[#71717A]">(${x.docs} docs)</span></span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-[#F4F4F5] overflow-hidden">
+                <div class="h-full rounded-full bg-[#111111]" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : '<p class="text-xs text-[#71717A]">Sin datos en este periodo.</p>';
+
+    // Desglose por Tipo
+    const typeEl = document.getElementById('stats-by-type');
+    const types = data.by_type || [];
+    typeEl.innerHTML = types.length
+      ? types.map((t) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${docTypeClasses(t.type)}">${escapeHtml(t.type)}</span>
+              <span class="text-xs font-bold text-[#52525B]">${t.count} ${t.count === 1 ? 'doc' : 'docs'}</span>
+            </div>
+            <span class="text-xs font-extrabold text-[#111111]">${formatEuros(t.amount)}</span>
+          </div>
+        `).join('')
+      : '<p class="text-xs text-[#71717A]">Sin documentos en este periodo.</p>';
+
+    // Top 10 Clientes
+    const topEl = document.getElementById('stats-top-clients');
+    const tops = data.top_clients || [];
+    topEl.innerHTML = tops.length
+      ? tops.map((c, idx) => `
+          <tr class="hover:bg-[#F9FAFB]">
+            <td class="py-3 px-5">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F4F4F5] text-[10px] font-extrabold text-[#52525B] mr-2">${idx + 1}</span>
+              <span class="font-extrabold text-[#111111]">${escapeHtml(c.name)}</span>
+              ${c.cif ? `<span class="ml-1.5 text-[11px] font-mono text-[#71717A]">${escapeHtml(c.cif)}</span>` : ''}
+            </td>
+            <td class="py-3 px-4 text-right font-bold text-[#52525B]">${c.docs}</td>
+            <td class="py-3 px-4 text-right font-extrabold text-[#111111]">${formatEuros(c.invoiced)}</td>
+            <td class="py-3 px-5 text-right font-extrabold ${c.pending > 0 ? 'text-amber-700' : 'text-emerald-700'}">${formatEuros(c.pending)}</td>
+          </tr>
+        `).join('')
+      : '<tr><td colspan="4" class="py-6 text-center text-xs text-[#71717A]">Sin clientes con facturación en este periodo.</td></tr>';
+  }
+
   function switchAdminTab(tab) {
     state.activeAdminTab = tab;
     document.getElementById('panel-documents').classList.toggle('hidden', tab !== 'documents');
     document.getElementById('panel-clients').classList.toggle('hidden', tab !== 'clients');
     document.getElementById('panel-inquiries').classList.toggle('hidden', tab !== 'inquiries');
+    document.getElementById('panel-stats').classList.toggle('hidden', tab !== 'stats');
+    document.getElementById('panel-staff').classList.toggle('hidden', tab !== 'staff');
     document.getElementById('panel-audit').classList.toggle('hidden', tab !== 'audit');
     document.getElementById('panel-settings').classList.toggle('hidden', tab !== 'settings');
     document.getElementById('panel-my-inquiries').classList.add('hidden');
 
     document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
-      const active = btn.getAttribute('data-admin-tab') === tab;
+      const t = btn.getAttribute('data-admin-tab');
+      const active = t === tab;
       btn.className = active
         ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#111111] text-white cursor-pointer'
         : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer';
       if (btn.getAttribute('data-admin-only') === '1' && !isAdminUser()) {
         btn.classList.add('hidden');
       }
+      if (t === 'stats' && !canViewStats()) {
+        btn.classList.add('hidden');
+      }
     });
 
     if (tab === 'clients') loadAdminClients();
     if (tab === 'inquiries') loadAdminInquiries();
+    if (tab === 'stats') loadAdminStats();
+    if (tab === 'staff') loadAdminStaff();
     if (tab === 'audit') loadAdminAudit();
     if (tab === 'settings') loadAdminSettings();
   }
@@ -1792,6 +2051,7 @@
     document.querySelectorAll('[data-admin-only="1"]').forEach((el) => {
       el.classList.toggle('hidden', !isAdmin);
     });
+    document.getElementById('tab-btn-stats')?.classList.toggle('hidden', !canViewStats());
 
     if (isStaff) {
       switchAdminTab('documents');
@@ -1802,6 +2062,18 @@
 
     if (isStaff) await loadAdminClients();
     await Promise.all([loadDocuments(), loadNotifications()]);
+
+    // Enlace directo desde el email (?doc=123): abrir directamente ese documento si existe
+    if (state.pendingDirectDocId) {
+      const targetId = state.pendingDirectDocId;
+      state.pendingDirectDocId = null;
+      const cleanUrl = window.location.pathname + (window.location.hash || '');
+      try { window.history.replaceState({}, '', cleanUrl); } catch (_) {}
+      const found = (state.documents || []).find((d) => Number(d.id) === Number(targetId));
+      if (found) {
+        openPdfViewer(targetId);
+      }
+    }
   }
 
   function bindEvents() {
@@ -2354,6 +2626,9 @@
       document.getElementById('prof-phone').value = state.user.phone || '';
       document.getElementById('prof-email').value = state.user.email || '';
       document.getElementById('prof-email-notif').checked = !!state.user.email_notifications;
+      const directEl = document.getElementById('prof-email-direct-link');
+      if (directEl) directEl.checked = state.user.email_direct_link !== false;
+      document.getElementById('prof-direct-link-wrapper')?.classList.toggle('hidden', isStaffUser());
       document.getElementById('prof-session-timeout').value = state.user.session_timeout || '1w';
       document.getElementById('prof-theme').value = state.user.theme || 'light';
       document.getElementById('profile-error').classList.add('hidden');
@@ -2429,6 +2704,7 @@
             phone: document.getElementById('prof-phone').value.trim(),
             email: document.getElementById('prof-email').value.trim(),
             email_notifications: document.getElementById('prof-email-notif').checked,
+            email_direct_link: document.getElementById('prof-email-direct-link')?.checked ?? true,
             session_timeout: document.getElementById('prof-session-timeout').value,
             theme: document.getElementById('prof-theme').value,
           },
@@ -2468,6 +2744,8 @@
       geoControllers.acli?.setValues({ country: 'España', province: 'Cádiz', city: 'Chiclana de la Frontera' });
       document.getElementById('admin-client-modal-title').textContent = 'Crear Nuevo Cliente';
       document.getElementById('admin-client-submit-btn').textContent = 'Crear Cliente';
+      document.getElementById('acli-internal-notes').value = '';
+      document.getElementById('acli-dup-alert')?.classList.add('hidden');
       document.getElementById('admin-client-error').classList.add('hidden');
       openModal('admin-client-modal');
       document.getElementById('acli-name').focus();
@@ -2502,6 +2780,8 @@
         document.getElementById('acli-email').value = c.email || '';
         document.getElementById('acli-code').value = c.client_code || '';
         document.getElementById('acli-type').value = c.client_type || 'Profesional';
+        document.getElementById('acli-internal-notes').value = c.internal_notes || '';
+        document.getElementById('acli-dup-alert')?.classList.add('hidden');
         document.getElementById('admin-client-error').classList.add('hidden');
         openModal('admin-client-modal');
       } else if (action === 'resend') {
@@ -2547,6 +2827,7 @@
             email: document.getElementById('acli-email').value.trim(),
             client_code: document.getElementById('acli-code').value.trim(),
             client_type: document.getElementById('acli-type').value,
+            internal_notes: document.getElementById('acli-internal-notes').value.trim(),
           },
         });
         if (!res.ok) {
@@ -2732,6 +3013,15 @@
 
     document.getElementById('btn-confirm-delete').addEventListener('click', (e) => {
       withActionLock('confirm_delete', e.currentTarget, async () => {
+        if (state.deletingStaffId) {
+          const sid = state.deletingStaffId;
+          state.deletingStaffId = null;
+          const res = await api('admin_delete_staff', { method: 'POST', body: { id: sid } });
+          closeModal('delete-modal');
+          showToast(res.ok ? res.message : (res.error || 'Error al eliminar empleado.'), res.ok ? 'success' : 'error');
+          if (res.ok) await loadAdminStaff();
+          return;
+        }
         if (state.deletingInquiryId) {
           const inqId = state.deletingInquiryId;
           state.deletingInquiryId = null;
@@ -2825,6 +3115,104 @@
     });
 
     // Cierre de modales
+    // Aviso en tiempo real de cliente duplicado (por CIF/DNI o correo)
+    document.getElementById('adoc-new-cif')?.addEventListener('input', updateAdocDuplicateAlert);
+    document.getElementById('adoc-new-email')?.addEventListener('input', updateAdocDuplicateAlert);
+    document.getElementById('btn-use-dup-client')?.addEventListener('click', (e) => {
+      const cid = e.currentTarget.getAttribute('data-client-id');
+      if (!cid) return;
+      const existingRadio = document.querySelector('input[name="client_mode"][value="existing"]');
+      if (existingRadio) {
+        existingRadio.checked = true;
+        document.getElementById('adoc-existing-client-box').classList.remove('hidden');
+        document.getElementById('adoc-new-client-box').classList.add('hidden');
+      }
+      document.getElementById('adoc-client-id').value = cid;
+      syncClientPickerTriggers();
+      document.getElementById('adoc-new-dup-alert')?.classList.add('hidden');
+      showToast('Cliente existente seleccionado.');
+    });
+    document.getElementById('acli-cif')?.addEventListener('input', updateAcliDuplicateAlert);
+    document.getElementById('acli-email')?.addEventListener('input', updateAcliDuplicateAlert);
+
+    // Plantillas rápidas de avisos globales para clientes + botón Backup (.ZIP)
+    document.querySelectorAll('[data-banner-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('set-banner-enabled').checked = true;
+        document.getElementById('set-banner-text').value = btn.getAttribute('data-banner-preset') || '';
+        document.getElementById('set-banner-style').value = btn.getAttribute('data-banner-style') || 'warning';
+        document.getElementById('set-banner-text').focus();
+        showToast('Plantilla aplicada. Edita el texto si lo necesitas y pulsa "Guardar Ajustes".');
+      });
+    });
+    document.getElementById('btn-download-backup')?.addEventListener('click', () => {
+      showToast('Generando copia de seguridad completa (.ZIP)...');
+      window.location.href = `${API_URL}?action=admin_download_backup`;
+    });
+
+    // Estadísticas: cambio de año
+    document.getElementById('stats-year-select')?.addEventListener('change', (e) => {
+      loadAdminStats(e.target.value);
+    });
+
+    // Panel de Empleados (solo Admin)
+    document.getElementById('btn-open-new-staff')?.addEventListener('click', () => openAdminStaffModal(null));
+    document.getElementById('admin-staff-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      withActionLock('save_staff', e.currentTarget, async () => {
+        const err = document.getElementById('admin-staff-error');
+        err.classList.add('hidden');
+        const sid = Number(document.getElementById('astaff-id').value || 0);
+        const endpoint = sid > 0 ? 'admin_update_staff' : 'admin_create_staff';
+        const res = await api(endpoint, {
+          method: 'POST',
+          body: {
+            id: sid > 0 ? sid : undefined,
+            name: document.getElementById('astaff-name').value.trim(),
+            email: document.getElementById('astaff-email').value.trim(),
+            phone: document.getElementById('astaff-phone').value.trim(),
+            staff_sede: document.getElementById('astaff-sede').value,
+            password: document.getElementById('astaff-password').value,
+            can_view_stats: document.getElementById('astaff-can-stats').checked,
+          },
+        });
+        if (!res.ok) {
+          err.textContent = res.error || 'Error al guardar empleado.';
+          err.classList.remove('hidden');
+          return;
+        }
+        closeModal('admin-staff-modal');
+        showToast(res.message);
+        await loadAdminStaff();
+      });
+    });
+    document.getElementById('admin-staff-tbody')?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-staff-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-staff-action');
+      const sid = Number(btn.getAttribute('data-id'));
+      const emp = (state.staffList || []).find((x) => Number(x.id) === sid);
+      if (!emp) return;
+      if (action === 'edit') {
+        openAdminStaffModal(emp);
+      } else if (action === 'toggle') {
+        const nextActive = btn.getAttribute('data-active') === '1';
+        await withActionLock(`toggle_staff_${sid}`, btn, async () => {
+          const res = await api('admin_toggle_staff', { method: 'POST', body: { id: sid, is_active: nextActive } });
+          showToast(res.ok ? res.message : (res.error || 'Error al actualizar empleado.'), res.ok ? 'success' : 'error');
+          if (res.ok) await loadAdminStaff();
+        });
+      } else if (action === 'delete') {
+        state.deletingDocId = null;
+        state.deletingClientId = null;
+        state.deletingInquiryId = null;
+        state.deletingStaffId = sid;
+        document.getElementById('delete-modal-desc').textContent =
+          `Vas a eliminar permanentemente la cuenta del empleado "${emp.name}" (${emp.email}).`;
+        openModal('delete-modal');
+      }
+    });
+
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
     });

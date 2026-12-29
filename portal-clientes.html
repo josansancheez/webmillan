@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229163656" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229163656" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229163656" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229163656" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229171937" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229171937" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229171937" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229171937" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229163656" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229171937" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -443,11 +443,17 @@
           <button type="button" data-admin-tab="inquiries" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
             Consultas de Clientes
           </button>
+          <button id="tab-btn-stats" type="button" data-admin-tab="stats" class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
+            Estadísticas
+          </button>
+          <button type="button" data-admin-tab="staff" data-admin-only="1" class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
+            Empleados
+          </button>
           <button type="button" data-admin-tab="audit" data-admin-only="1" class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
             Actividad / Auditoría
           </button>
           <button type="button" data-admin-tab="settings" data-admin-only="1" class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#F4F4F5] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
-            Ajustes (IBAN, Banner y SMTP)
+            Ajustes (Avisos, IBAN, SMTP y Backup)
           </button>
         </div>
       </div>
@@ -771,14 +777,23 @@
           <p class="text-xs text-[#52525B]">Configura datos bancarios, avisos globales y envío de correo sin tocar código.</p>
         </div>
         <form id="admin-settings-form" class="p-6 space-y-6">
-          <!-- 1. Banner Global -->
+          <!-- 1. Banner Global / Avisos para todos los clientes -->
           <div class="p-5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-extrabold text-[#18181B]">1. Banner de Aviso Global</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-[#18181B]">1. Notas / Avisos Globales para Todos los Clientes</h3>
+                <p class="text-[11px] text-[#71717A]">Aparecerá destacado en la parte superior del portal de todos los clientes (cierres, festivos, horario de verano, etc.).</p>
+              </div>
               <label class="inline-flex items-center gap-2 text-xs font-extrabold cursor-pointer">
                 <input id="set-banner-enabled" type="checkbox" class="w-4 h-4 accent-[#111111]" />
-                <span>Mostrar banner en el portal</span>
+                <span>Mostrar aviso a clientes</span>
               </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-extrabold uppercase text-[#71717A] mr-1">Plantillas rápidas:</span>
+              <button type="button" data-banner-preset="Aviso de cierre: nuestras instalaciones permanecerán cerradas el próximo festivo local en Chiclana. Disculpen las molestias." data-banner-style="warning" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 cursor-pointer">Cierre por festivo</button>
+              <button type="button" data-banner-preset="Horario especial de verano: atendemos de lunes a viernes de 08:00 a 14:30 h en Exposición y Almacén." data-banner-style="info" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-300 cursor-pointer">Horario especial</button>
+              <button type="button" data-banner-preset="Cierre por vacaciones: estaremos cerrados del XX al XX. Podrás seguir consultando y descargando tus facturas en el portal." data-banner-style="warning" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 cursor-pointer">Vacaciones</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div class="sm:col-span-3">
@@ -865,6 +880,123 @@
             </button>
           </div>
         </form>
+
+        <!-- 4. Copia de Seguridad Completa (1 clic) -->
+        <div class="px-6 pb-6">
+          <div class="p-5 rounded-2xl bg-[#111111] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-extrabold">4. Copia de Seguridad Completa (Base de Datos + Todos los PDFs)</h3>
+              <p class="text-xs text-gray-300 mt-1">Descarga en un solo clic un archivo <code>.ZIP</code> con <code>portal_docs.sqlite</code>, todos los PDFs de clientes y una guía de restauración para Arsys.</p>
+            </div>
+            <button id="btn-download-backup" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-[#111111] hover:bg-gray-200 transition-colors shrink-0 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>Descargar Backup (.ZIP)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL SOLO ADMIN: GESTIÓN DE EMPLEADOS -->
+      <div id="panel-staff" class="hidden bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-[#18181B]">Panel de Empleados de Millán Chiclana</h2>
+            <p class="text-xs text-[#52525B]">Crea y gestiona las cuentas del equipo (Exposición y Almacén) y decide quién puede ver las Estadísticas.</p>
+          </div>
+          <button id="btn-open-new-staff" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span>Nuevo Empleado</span>
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] font-extrabold uppercase tracking-wider text-[#52525B]">
+                <th class="py-3 px-5">Empleado</th>
+                <th class="py-3 px-4">Correo y Teléfono</th>
+                <th class="py-3 px-4">Sede</th>
+                <th class="py-3 px-4">Estadísticas</th>
+                <th class="py-3 px-4">Estado</th>
+                <th class="py-3 px-5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="admin-staff-tbody" class="divide-y divide-[#F3F4F6]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PANEL ESTADÍSTICAS INTERNAS (ADMIN + EMPLEADOS AUTORIZADOS) -->
+      <div id="panel-stats" class="hidden space-y-5">
+        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-[#18181B]">Estadísticas Internas de Facturación</h2>
+            <p class="text-xs text-[#52525B]">Resumen de facturación, cobros, evolución mensual, comparativa por sede y principales clientes.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="stats-year-select" class="text-xs font-extrabold uppercase text-[#52525B]">Periodo:</label>
+            <select id="stats-year-select" class="px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-xs sm:text-sm font-extrabold">
+              <option value="all">Todos los años</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 shadow-xs">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#52525B]">Total Facturado</p>
+            <p id="st-total-invoiced" class="text-xl sm:text-2xl font-extrabold text-[#111111] mt-1">0,00 €</p>
+            <p id="st-invoice-count" class="text-[11px] text-[#71717A] mt-1">0 facturas</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 shadow-xs">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Cobrado (Pagadas)</p>
+            <p id="st-total-paid" class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">0,00 €</p>
+            <p id="st-paid-pct" class="text-[11px] text-[#71717A] mt-1">0% del total</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 shadow-xs">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Pendiente de Cobro</p>
+            <p id="st-total-pending" class="text-xl sm:text-2xl font-extrabold text-amber-700 mt-1">0,00 €</p>
+            <p id="st-avg-invoice" class="text-[11px] text-[#71717A] mt-1">Ticket medio: 0,00 €</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 shadow-xs">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#52525B]">Clientes Portal</p>
+            <p id="st-clients-count" class="text-xl sm:text-2xl font-extrabold text-[#111111] mt-1">0</p>
+            <p id="st-clients-active" class="text-[11px] text-[#71717A] mt-1">0 con clave activa</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm p-5 sm:p-6">
+          <h3 class="text-sm font-extrabold text-[#18181B] mb-4">Evolución Mensual de Facturación</h3>
+          <div id="stats-monthly-chart" class="grid grid-cols-12 gap-1.5 sm:gap-2.5 items-end h-52 pt-4"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm p-5 sm:p-6">
+            <h3 class="text-sm font-extrabold text-[#18181B] mb-4">Comparativa por Sede</h3>
+            <div id="stats-by-sede" class="space-y-3"></div>
+          </div>
+          <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm p-5 sm:p-6">
+            <h3 class="text-sm font-extrabold text-[#18181B] mb-4">Documentos por Tipo</h3>
+            <div id="stats-by-type" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB]">
+            <h3 class="text-sm font-extrabold text-[#18181B]">Top 10 Clientes por Volumen Facturado</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] font-extrabold uppercase tracking-wider text-[#52525B]">
+                  <th class="py-3 px-5">Cliente</th>
+                  <th class="py-3 px-4 text-right">Docs</th>
+                  <th class="py-3 px-4 text-right">Total Facturado</th>
+                  <th class="py-3 px-5 text-right">Pendiente</th>
+                </tr>
+              </thead>
+              <tbody id="stats-top-clients" class="divide-y divide-[#F3F4F6]"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -965,6 +1097,12 @@
             <div>
               <label for="adoc-new-email" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico <span class="text-red-600">*</span></label>
               <input id="adoc-new-email" name="new_client_email" type="email" placeholder="Ej. cliente@empresa.com" class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
+            </div>
+            <div id="adoc-new-dup-alert" class="hidden sm:col-span-2 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span id="adoc-new-dup-text" class="font-bold"></span>
+              <button id="btn-use-dup-client" type="button" class="px-3 py-1.5 rounded-lg bg-[#111111] text-white hover:bg-[#27272A] text-[11px] font-extrabold cursor-pointer shrink-0">
+                Usar este cliente existente
+              </button>
             </div>
             <div class="sm:col-span-2">
               <label for="adoc-new-street" class="block text-[11px] font-extrabold uppercase text-[#3F3F46] mb-1">Dirección (calle y número) <span class="text-red-600">*</span></label>
@@ -1091,8 +1229,13 @@
         </div>
 
         <div>
-          <label for="adoc-notes" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Observaciones</label>
+          <label for="adoc-notes" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Observaciones (visibles para el cliente)</label>
           <textarea id="adoc-notes" name="notes" rows="2" placeholder="Condiciones de pago, fecha de vencimiento o notas de entrega..." class="w-full px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm"></textarea>
+        </div>
+
+        <div>
+          <label for="adoc-internal-notes" class="block text-xs font-extrabold uppercase text-amber-800 mb-1">Notas internas privadas (solo equipo Millán)</label>
+          <textarea id="adoc-internal-notes" name="internal_notes" rows="2" placeholder="Notas privadas de gestión interna (el cliente nunca verá este texto)..." class="w-full px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/40 text-sm"></textarea>
         </div>
 
         <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
@@ -1353,6 +1496,14 @@
           </div>
         </label>
 
+        <label id="prof-direct-link-wrapper" class="flex items-start gap-3 p-4 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] cursor-pointer">
+          <input id="prof-email-direct-link" type="checkbox" checked class="mt-1 w-4 h-4 accent-[#111111] cursor-pointer" />
+          <div>
+            <span class="block text-sm font-extrabold text-[#18181B]">Enlace directo al documento en el email</span>
+            <span class="block text-xs text-[#52525B] mt-0.5">Al pulsar el enlace del correo de aviso, se abrirá directamente esa factura o documento tras iniciar sesión.</span>
+          </div>
+        </label>
+
         <!-- Cierre de Sesión Automático y Tema -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -1474,6 +1625,7 @@
             <input id="acli-email" type="email" required placeholder="Ej. cliente@empresa.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
           </div>
         </div>
+        <div id="acli-dup-alert" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold"></div>
         <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-2.5">
           <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#52525B]">Domicilio</p>
           <div>
@@ -1519,6 +1671,10 @@
             <option value="Profesional">Profesional / Empresa</option>
             <option value="Particular">Particular</option>
           </select>
+        </div>
+        <div>
+          <label for="acli-internal-notes" class="block text-xs font-extrabold uppercase text-amber-800 mb-1">Notas internas privadas (solo equipo Millán)</label>
+          <textarea id="acli-internal-notes" rows="2" placeholder="Ej. Suele pagar a 30 días, avisar antes de descargar en obra..." class="w-full px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/40 text-sm"></textarea>
         </div>
         <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
           <p class="text-[11px] text-[#71717A]"><span class="text-red-600 font-extrabold">*</span> Obligatorio</p>
@@ -1617,6 +1773,63 @@
     </div>
   </div>
 
+  <!-- MODAL SOLO ADMIN: CREAR / EDITAR EMPLEADO -->
+  <div id="admin-staff-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between shrink-0">
+        <h3 id="admin-staff-modal-title" class="text-base font-extrabold">Nuevo Empleado</h3>
+        <button type="button" data-close-modal="admin-staff-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="admin-staff-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1" novalidate>
+        <input type="hidden" id="astaff-id" value="" />
+        <div id="admin-staff-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+        <div>
+          <label for="astaff-name" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Nombre y apellidos <span class="text-red-600">*</span></label>
+          <input id="astaff-name" type="text" required placeholder="Ej. Laura García (Exposición)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="astaff-email" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo de acceso <span class="text-red-600">*</span></label>
+            <input id="astaff-email" type="email" required placeholder="Ej. laura@millanchiclana.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+          </div>
+          <div>
+            <label for="astaff-phone" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono</label>
+            <input id="astaff-phone" type="tel" placeholder="Ej. 956 53 61 04" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+          </div>
+        </div>
+        <div>
+          <label for="astaff-sede" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Sede asignada</label>
+          <select id="astaff-sede" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm font-semibold">
+            <option value="Ambas Sedes">Ambas Sedes</option>
+            <option value="Sede Exposición (N23)">Sede Exposición (N23)</option>
+            <option value="Sede Almacén (N16)">Sede Almacén (N16)</option>
+          </select>
+        </div>
+        <div>
+          <label for="astaff-password" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Contraseña <span id="astaff-pass-req" class="text-red-600">*</span></label>
+          <input id="astaff-password" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
+          <p id="astaff-pass-hint" class="hidden text-[11px] text-[#71717A] mt-1">Déjalo vacío para mantener la contraseña actual del empleado.</p>
+        </div>
+        <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] cursor-pointer">
+          <input id="astaff-can-stats" type="checkbox" class="mt-1 w-4 h-4 accent-[#111111] cursor-pointer" />
+          <div>
+            <span class="block text-sm font-extrabold text-[#18181B]">Permitir ver Estadísticas Internas</span>
+            <span class="block text-xs text-[#52525B] mt-0.5">Si está activo, este empleado podrá consultar la pestaña de facturación, evolución mensual y top de clientes.</span>
+          </div>
+        </label>
+        <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
+          <p class="text-[11px] text-[#71717A]"><span class="text-red-600 font-extrabold">*</span> Obligatorio</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" data-close-modal="admin-staff-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] cursor-pointer">Cancelar</button>
+            <button id="admin-staff-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Guardar Empleado</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- TOASTS -->
   <div id="portal-toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
@@ -1635,10 +1848,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229163656"></script>
+  <script src="assets/js/geo-data.js?v=20261229171937"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229163656"></script>
-  <script src="assets/js/portal.js?v=20261229163656"></script>
+  <script src="assets/js/main.js?v=20261229171937"></script>
+  <script src="assets/js/portal.js?v=20261229171937"></script>
 </body>
 </html>

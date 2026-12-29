@@ -1,1 +1,1 @@
-Mover aviso de datos de facturación a la parte inferior del modal de perfil
+Añadir panel de empleados, notas internas, avisos globales rápidos, backup ZIP, enlace directo opcional, detección duplicados en vivo y estadísticas
