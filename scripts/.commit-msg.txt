@@ -1,1 +1,1 @@
-Añadir paginación real y selector de filas por página en Registro de Actividad y Auditoría
+Sustituir botón de texto PDF por icono AVIF en panel Backoffice y vista Cliente

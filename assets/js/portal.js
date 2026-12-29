@@ -596,7 +596,9 @@
             </td>
             <td class="py-2.5 pl-2 pr-4 align-middle text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1">
-                <button type="button" data-doc-action="view" data-id="${doc.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#111111] hover:bg-[#27272A] text-white cursor-pointer">PDF</button>
+                <button type="button" data-doc-action="view" data-id="${doc.id}" title="Ver documento PDF" aria-label="Ver documento PDF" class="inline-flex items-center justify-center p-1 rounded-lg hover:bg-[#F4F4F5] transition-transform hover:scale-105 cursor-pointer">
+                  <img src="assets/img/icon-pdf.avif" alt="Ver PDF" class="w-7 h-7 object-contain rounded" />
+                </button>
                 <button type="button" data-doc-action="edit" data-id="${doc.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Editar</button>
                 ${isAdmin ? `<button type="button" data-doc-action="delete" data-id="${doc.id}" class="px-2 py-1 rounded-lg text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">×</button>` : ''}
               </div>
@@ -698,8 +700,8 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <button type="button" data-doc-action="view" data-id="${doc.id}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#111111] hover:bg-[#27272A] text-white cursor-pointer">
-                        <span>Ver PDF</span>
+                      <button type="button" data-doc-action="view" data-id="${doc.id}" title="Ver documento PDF" aria-label="Ver documento PDF" class="inline-flex items-center justify-center p-1.5 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition-transform hover:scale-105 cursor-pointer">
+                        <img src="assets/img/icon-pdf.avif" alt="Ver PDF" class="w-7 h-7 object-contain rounded" />
                       </button>
                       <a href="${dlUrl}" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] border border-[#E5E7EB]">
                         <span>Descargar</span>
