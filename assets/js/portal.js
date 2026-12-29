@@ -511,10 +511,15 @@
   // Notificaciones (Campana + Desplegable)
   // --------------------------------------------------------------------------
   let notifBubbleTimer = null;
+  let notifBubbleShowTimer = null;
 
   function hideNotifBubble(immediate = false) {
     const bubble = document.getElementById('notif-ig-bubble');
     if (!bubble) return;
+    if (notifBubbleShowTimer) {
+      clearTimeout(notifBubbleShowTimer);
+      notifBubbleShowTimer = null;
+    }
     if (notifBubbleTimer) {
       clearTimeout(notifBubbleTimer);
       notifBubbleTimer = null;
@@ -568,20 +573,32 @@
     const firstUnread = unreadList[0];
     bubble.title = firstUnread ? `${firstUnread.title} — Clic para ver` : 'Clic para ver notificaciones';
 
+    if (notifBubbleShowTimer) {
+      clearTimeout(notifBubbleShowTimer);
+      notifBubbleShowTimer = null;
+    }
     if (notifBubbleTimer) {
       clearTimeout(notifBubbleTimer);
       notifBubbleTimer = null;
     }
 
-    bubble.classList.remove('hidden');
-    requestAnimationFrame(() => {
-      bubble.classList.remove('scale-75', 'opacity-0', '-translate-y-1');
-      bubble.classList.add('scale-100', 'opacity-100', 'translate-y-0');
-    });
+    // Esperar 1 segundo tras cargar para que el usuario lo vea aparecer con claridad
+    notifBubbleShowTimer = setTimeout(() => {
+      notifBubbleShowTimer = null;
+      const dropNow = document.getElementById('notif-dropdown');
+      if (state.unreadCount <= 0 || (dropNow && !dropNow.classList.contains('hidden'))) {
+        return;
+      }
+      bubble.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        bubble.classList.remove('scale-75', 'opacity-0', '-translate-y-1');
+        bubble.classList.add('scale-100', 'opacity-100', 'translate-y-0');
+      });
 
-    notifBubbleTimer = setTimeout(() => {
-      hideNotifBubble(false);
-    }, 3000);
+      notifBubbleTimer = setTimeout(() => {
+        hideNotifBubble(false);
+      }, 3000);
+    }, 1000);
   }
 
   async function loadNotifications() {
