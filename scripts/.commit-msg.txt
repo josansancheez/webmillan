@@ -1,1 +1,1 @@
-Añadir bocadillo flotante estilo Instagram debajo de la campana mientras haya notificaciones sin leer
+Animar bocadillo de notificaciones 3 segundos y mostrarlo solo cuando llegue una notificación nueva
