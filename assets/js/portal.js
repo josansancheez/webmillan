@@ -557,7 +557,7 @@
               <span class="block text-[10px] font-mono text-[#71717A] truncate">${escapeHtml(doc.client_cif || doc.client_email)}</span>
             </td>
             <td class="py-2.5 px-3 align-middle max-w-[240px]">
-              <p class="font-semibold text-xs text-[#18181B] truncate" title="${escapeHtml(doc.title)}">${escapeHtml(doc.title)}</p>
+              <p class="font-semibold text-xs ${doc.title ? 'text-[#18181B]' : 'text-[#A1A1AA] italic'} truncate" title="${escapeHtml(doc.title || 'Sin comentario')}">${escapeHtml(doc.title || 'Sin comentario')}</p>
               <span class="block text-[10px] text-[#71717A]">${escapeHtml(doc.sede)}</span>
             </td>
             <td class="py-2.5 px-3 align-middle text-right whitespace-nowrap font-extrabold text-xs text-[#111111]">
@@ -565,6 +565,7 @@
             </td>
             <td class="py-2.5 px-3 align-middle whitespace-nowrap">
               <select data-quick-status="${doc.id}" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${statusClasses(doc.status)}">
+                <option value="" ${!doc.status ? 'selected' : ''}>-- Sin estado --</option>
                 ${statusOptions.map((st) => `<option value="${st}" ${doc.status === st ? 'selected' : ''}>${st}</option>`).join('')}
               </select>
             </td>
@@ -657,9 +658,9 @@
                       <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold ${docTypeClasses(doc.doc_type)}">${escapeHtml(doc.doc_type)}</span>
                       <span class="text-xs font-extrabold text-[#111111] font-mono">${escapeHtml(doc.doc_number)}</span>
                       <span class="text-xs text-[#71717A]">· ${escapeHtml(formatDate(doc.doc_date))}</span>
-                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${statusClasses(doc.status)}">${escapeHtml(doc.status)}</span>
+                      ${doc.status ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${statusClasses(doc.status)}">${escapeHtml(doc.status)}</span>` : ''}
                     </div>
-                    <p class="text-sm sm:text-base font-extrabold text-[#18181B] leading-snug">${escapeHtml(doc.title)}</p>
+                    <p class="text-sm sm:text-base font-extrabold text-[#18181B] leading-snug">${escapeHtml(doc.title || `${doc.doc_type} ${doc.doc_number}`)}</p>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B]">
                       <span>${escapeHtml(doc.sede)}</span>
                       ${isStaff ? `<span>· <strong class="text-[#18181B]">${escapeHtml(doc.client_name)}</strong> (${escapeHtml(doc.client_email)})</span>` : ''}
@@ -1569,7 +1570,7 @@
       document.getElementById('adoc-date').value = doc.doc_date;
       document.getElementById('adoc-title').value = doc.title;
       document.getElementById('adoc-amount').value = doc.amount;
-      document.getElementById('adoc-status').value = doc.status;
+      document.getElementById('adoc-status').value = doc.status || '';
       document.getElementById('adoc-sede').value = doc.sede;
       document.getElementById('adoc-notes').value = doc.notes || '';
     } else {
@@ -1580,6 +1581,7 @@
       document.getElementById('adoc-client-id').value = '0';
       syncClientPickerTriggers();
       document.getElementById('adoc-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('adoc-status').value = '';
       document.getElementById('adoc-existing-client-box').classList.remove('hidden');
       document.getElementById('adoc-new-client-box').classList.add('hidden');
       geoControllers['adoc-new']?.setValues({ country: 'España', province: 'Cádiz', city: 'Chiclana de la Frontera' });
@@ -2695,6 +2697,21 @@
         const mode = formEl.querySelector('input[name="client_mode"]:checked')?.value || 'existing';
         if (!state.editingDocId && mode === 'existing' && Number(document.getElementById('adoc-client-id').value) <= 0) {
           err.textContent = 'Debes buscar y seleccionar un cliente antes de subir el documento.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (!document.getElementById('adoc-number').value.trim()) {
+          err.textContent = 'El número de documento es obligatorio.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (!document.getElementById('adoc-date').value.trim()) {
+          err.textContent = 'La fecha del documento es obligatoria.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (document.getElementById('adoc-amount').value.trim() === '') {
+          err.textContent = 'El importe (€) es obligatorio.';
           err.classList.remove('hidden');
           return;
         }

@@ -2068,35 +2068,35 @@ try {
                 $docType = 'Factura';
             }
             $title = cleanText($_POST['title'] ?? '', 180);
-            if (mb_strlen($title) < 3) {
-                respond(['ok' => false, 'error' => 'El concepto o título del documento debe tener al menos 3 caracteres.'], 422);
-            }
-            $docDate = cleanText($_POST['doc_date'] ?? date('Y-m-d'), 20);
+            $docDate = cleanText($_POST['doc_date'] ?? '', 20);
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $docDate)) {
-                $docDate = date('Y-m-d');
+                respond(['ok' => false, 'error' => 'La fecha del documento es obligatoria.'], 422);
             }
             $docNumber = cleanText($_POST['doc_number'] ?? '', 60);
             if ($docNumber === '') {
-                $docNumber = generateNextDocNumber($pdo, $docType, $docDate);
-            } else {
-                $dup = $pdo->prepare('SELECT COUNT(*) FROM documents WHERE doc_number = ?');
-                $dup->execute([$docNumber]);
-                if ((int) $dup->fetchColumn() > 0) {
-                    respond(['ok' => false, 'error' => "Ya existe un documento con el número {$docNumber}."], 409);
-                }
+                respond(['ok' => false, 'error' => 'El número de documento es obligatorio.'], 422);
+            }
+            $dup = $pdo->prepare('SELECT COUNT(*) FROM documents WHERE doc_number = ?');
+            $dup->execute([$docNumber]);
+            if ((int) $dup->fetchColumn() > 0) {
+                respond(['ok' => false, 'error' => "Ya existe un documento con el número {$docNumber}."], 409);
             }
 
             $sede = cleanText($_POST['sede'] ?? 'Sede Exposición (N23)', 60);
             if (!in_array($sede, DOC_SEDES, true)) {
                 $sede = DOC_SEDES[0];
             }
-            $status = cleanText($_POST['status'] ?? 'Pendiente', 40);
-            if (!in_array($status, DOC_STATUSES, true)) {
-                $status = 'Pendiente';
+            $status = cleanText($_POST['status'] ?? '', 40);
+            if ($status !== '' && !in_array($status, DOC_STATUSES, true)) {
+                $status = '';
             }
-            $rawAmount = str_replace(',', '.', (string) ($_POST['amount'] ?? '0'));
-            $amount = is_numeric($rawAmount) ? max(0.0, round((float) $rawAmount, 2)) : 0.0;
+            $rawAmount = trim(str_replace(',', '.', (string) ($_POST['amount'] ?? '')));
+            if ($rawAmount === '' || !is_numeric($rawAmount)) {
+                respond(['ok' => false, 'error' => 'El importe (€) es obligatorio.'], 422);
+            }
+            $amount = round((float) $rawAmount, 2);
             $notes = cleanText($_POST['notes'] ?? '', 1200);
+            $displayTitle = $title !== '' ? $title : "{$docType} {$docNumber}";
 
             $fileInfo = handleUploadedPdf($docNumber, [
                 'doc_type'       => $docType,
@@ -2138,7 +2138,7 @@ try {
                     $clientId,
                     $docId,
                     'Nuevo archivo: ' . $docType . ' ' . $docNumber,
-                    'Ya tienes disponible "' . $title . '" (' . number_format($amount, 2, ',', '.') . ' €) en tu Área de Cliente.',
+                    'Ya tienes disponible "' . $displayTitle . '" (' . number_format($amount, 2, ',', '.') . ' €) en tu Área de Cliente.',
                 ]);
 
             // 2. Aviso por correo electrónico si el cliente tiene activadas las notificaciones por email
@@ -2151,7 +2151,7 @@ try {
                     . "Tienes un nuevo documento disponible en tu Portal de Clientes de Millán Chiclana:\n"
                     . "- Tipo: {$docType}\n"
                     . "- Número: {$docNumber}\n"
-                    . "- Concepto: {$title}\n"
+                    . "- Concepto: {$displayTitle}\n"
                     . "- Fecha: {$docDate}\n"
                     . "- Importe: " . number_format($amount, 2, ',', '.') . " €\n"
                     . $extraFirst . "\n\n"
@@ -2202,26 +2202,25 @@ try {
                 respond(['ok' => false, 'error' => "Ya existe otro documento con el número {$docNumber}."], 409);
             }
 
-            $title = cleanText($_POST['title'] ?? $existing['title'], 180);
-            $docDate = cleanText($_POST['doc_date'] ?? $existing['doc_date'], 20);
+            $title = cleanText($_POST['title'] ?? '', 180);
+            $docDate = cleanText($_POST['doc_date'] ?? '', 20);
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $docDate)) {
-                $docDate = $existing['doc_date'];
+                respond(['ok' => false, 'error' => 'La fecha del documento es obligatoria.'], 422);
             }
             $sede = cleanText($_POST['sede'] ?? $existing['sede'], 60);
             if (!in_array($sede, DOC_SEDES, true)) {
                 $sede = $existing['sede'];
             }
-            $status = cleanText($_POST['status'] ?? $existing['status'], 40);
-            if (!in_array($status, DOC_STATUSES, true)) {
+            $status = cleanText($_POST['status'] ?? '', 40);
+            if ($status !== '' && !in_array($status, DOC_STATUSES, true)) {
                 $status = $existing['status'];
             }
-            $rawAmount = str_replace(',', '.', (string) ($_POST['amount'] ?? $existing['amount']));
-            $amount = is_numeric($rawAmount) ? max(0.0, round((float) $rawAmount, 2)) : (float) $existing['amount'];
-            $notes = cleanText($_POST['notes'] ?? $existing['notes'], 1200);
-
-            if (mb_strlen($title) < 3) {
-                respond(['ok' => false, 'error' => 'El título debe tener al menos 3 caracteres.'], 422);
+            $rawAmount = trim(str_replace(',', '.', (string) ($_POST['amount'] ?? '')));
+            if ($rawAmount === '' || !is_numeric($rawAmount)) {
+                respond(['ok' => false, 'error' => 'El importe (€) es obligatorio.'], 422);
             }
+            $amount = round((float) $rawAmount, 2);
+            $notes = cleanText($_POST['notes'] ?? $existing['notes'], 1200);
 
             $fileInfo = handleUploadedPdf($docNumber, [], false);
             $fileName = $existing['file_name'];
@@ -2283,7 +2282,7 @@ try {
                 $ids = [(int) $body['id']];
             }
             $status = cleanText($body['status'] ?? '', 40);
-            if (!in_array($status, DOC_STATUSES, true)) {
+            if ($status !== '' && !in_array($status, DOC_STATUSES, true)) {
                 respond(['ok' => false, 'error' => 'Estado no válido.'], 422);
             }
 

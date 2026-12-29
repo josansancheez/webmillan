@@ -1,1 +1,1 @@
-Ampliar tipos de documento (Factura Proforma, Rectificativa, Simplificada, Pedido, Nota de Abono y Otros)
+Ajustar campos obligatorios en subida de documentos: nº doc, fecha e importe obligatorios; estado y concepto opcionales
