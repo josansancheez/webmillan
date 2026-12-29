@@ -1,1 +1,1 @@
-Añadir marco al botón del icono PDF en el panel de administrador igual que en vista cliente
+Mostrar alertas de validación centradas y grandes estilo Bootstrap en lugar de toasts en la esquina

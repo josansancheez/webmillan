@@ -294,21 +294,76 @@
     }
   }
 
+  let toastHideTimer = null;
+
+  function dismissPortalAlert() {
+    const box = document.getElementById('portal-toast-container');
+    if (!box) return;
+    if (toastHideTimer) {
+      clearTimeout(toastHideTimer);
+      toastHideTimer = null;
+    }
+    box.classList.add('hidden');
+    box.innerHTML = '';
+  }
+
   function showToast(msg, type = 'success') {
     const box = document.getElementById('portal-toast-container');
     if (!box) return;
-    const el = document.createElement('div');
-    const cls = type === 'error'
-      ? 'bg-red-600 text-white border-red-700'
-      : 'bg-[#111111] text-white border-[#27272A]';
-    el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold transition-all duration-300 ${cls}`;
-    el.textContent = msg;
-    box.appendChild(el);
-    setTimeout(() => {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(8px)';
-      setTimeout(() => el.remove(), 300);
-    }, 3500);
+    if (toastHideTimer) {
+      clearTimeout(toastHideTimer);
+      toastHideTimer = null;
+    }
+
+    const isErr = type === 'error';
+    const ringCls = isErr ? 'border-red-500' : 'border-emerald-500';
+    const iconWrapCls = isErr ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600';
+    const titleText = isErr ? 'Atención' : '¡Operación realizada!';
+    const btnCls = isErr
+      ? 'bg-red-600 hover:bg-red-700 text-white'
+      : 'bg-emerald-600 hover:bg-emerald-700 text-white';
+    const iconSvg = isErr
+      ? '<svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>'
+      : '<svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M5 13l4 4L19 7"/></svg>';
+
+    box.innerHTML = `
+      <div class="bg-white rounded-3xl border-2 ${ringCls} shadow-2xl max-w-md w-full p-6 sm:p-7 text-center space-y-4 transform transition-all duration-200 scale-95 opacity-0" id="portal-alert-card">
+        <div class="w-16 h-16 mx-auto rounded-full flex items-center justify-center ${iconWrapCls}">
+          ${iconSvg}
+        </div>
+        <div class="space-y-1.5">
+          <h3 class="text-lg sm:text-xl font-extrabold text-[#111111]">${titleText}</h3>
+          <p class="text-sm sm:text-base font-medium text-[#3F3F46] leading-relaxed">${escapeHtml(msg)}</p>
+        </div>
+        <div class="pt-1">
+          <button type="button" id="portal-alert-ok" class="px-7 py-2.5 rounded-xl text-sm font-extrabold shadow-sm transition-colors cursor-pointer ${btnCls}">
+            Aceptar
+          </button>
+        </div>
+      </div>
+    `;
+    box.classList.remove('hidden');
+
+    const card = document.getElementById('portal-alert-card');
+    requestAnimationFrame(() => {
+      if (card) {
+        card.classList.remove('scale-95', 'opacity-0');
+        card.classList.add('scale-100', 'opacity-100');
+      }
+    });
+
+    document.getElementById('portal-alert-ok')?.addEventListener('click', dismissPortalAlert);
+    box.onclick = (e) => {
+      if (e.target === box) dismissPortalAlert();
+    };
+
+    toastHideTimer = setTimeout(() => {
+      if (card) {
+        card.classList.remove('scale-100', 'opacity-100');
+        card.classList.add('scale-95', 'opacity-0');
+      }
+      setTimeout(dismissPortalAlert, 200);
+    }, isErr ? 4500 : 2800);
   }
 
   const inFlightActions = new Set();
@@ -3379,6 +3434,11 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const alertBox = document.getElementById('portal-toast-container');
+        if (alertBox && !alertBox.classList.contains('hidden')) {
+          dismissPortalAlert();
+          return;
+        }
         const picker = document.getElementById('client-picker-modal');
         if (picker && !picker.classList.contains('hidden')) {
           closeModal('client-picker-modal');
