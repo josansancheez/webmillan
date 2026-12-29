@@ -2466,12 +2466,26 @@ try {
             if (!in_array($ret, ['7', '14', '30', '90', 'never'], true)) {
                 $ret = 'never';
             }
+            $perPage = (int) ($_GET['per_page'] ?? 25);
+            if (!in_array($perPage, [10, 25, 50, 100, 200], true)) {
+                $perPage = 25;
+            }
             $totalCount = (int) $pdo->query('SELECT COUNT(*) FROM activity_logs')->fetchColumn();
-            $stmt = $pdo->query('SELECT * FROM activity_logs ORDER BY id DESC LIMIT 100');
+            $totalPages = max(1, (int) ceil($totalCount / $perPage));
+            $page = max(1, min($totalPages, (int) ($_GET['page'] ?? 1)));
+            $offset = ($page - 1) * $perPage;
+
+            $stmt = $pdo->prepare('SELECT * FROM activity_logs ORDER BY id DESC LIMIT ? OFFSET ?');
+            $stmt->bindValue(1, $perPage, PDO::PARAM_INT);
+            $stmt->bindValue(2, $offset, PDO::PARAM_INT);
+            $stmt->execute();
             respond([
                 'ok'             => true,
                 'logs'           => $stmt->fetchAll(),
                 'total_count'    => $totalCount,
+                'page'           => $page,
+                'per_page'       => $perPage,
+                'total_pages'    => $totalPages,
                 'retention_days' => $ret,
             ]);
 

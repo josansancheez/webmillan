@@ -1,1 +1,1 @@
-Añadir modal de retención automática y borrado manual en Registro de Actividad y Auditoría
+Añadir paginación real y selector de filas por página en Registro de Actividad y Auditoría

@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229173815" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229173815" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229173815" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229173815" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229174644" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229174644" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229174644" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229174644" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229173815" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229174644" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -753,7 +753,7 @@
         <div class="px-6 py-4 border-b border-[#E5E7EB] bg-[#F9FAFB] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-extrabold text-[#18181B]">Registro de Actividad y Auditoría</h2>
-            <p class="text-xs text-[#52525B]">Últimos 100 eventos: accesos, aperturas y descargas de PDFs, aceptaciones y cambios.</p>
+            <p class="text-xs text-[#52525B]">Historial completo de accesos, aperturas y descargas de PDFs, aceptaciones y cambios.</p>
           </div>
           <button id="btn-open-audit-retention" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB] transition-colors cursor-pointer">
             <svg class="w-4 h-4 text-[#52525B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -773,6 +773,31 @@
             </thead>
             <tbody id="admin-audit-tbody" class="divide-y divide-[#F3F4F6]"></tbody>
           </table>
+        </div>
+        <!-- Paginación de Auditoría -->
+        <div class="px-5 py-3.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="audit-range-label" class="font-bold text-[#52525B]">Mostrando 0 de 0 eventos</span>
+            <label class="inline-flex items-center gap-1.5 text-[#52525B] font-semibold">
+              <span>Filas:</span>
+              <select id="audit-page-size" class="px-2.5 py-1 rounded-lg border border-[#D1D5DB] bg-white text-xs font-extrabold text-[#111111]">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="audit-prev-page" type="button" class="px-3 py-1.5 rounded-xl font-extrabold text-[#18181B] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              &larr; Anterior
+            </button>
+            <span id="audit-page-label" class="font-extrabold text-[#111111] px-1">Página 1 / 1</span>
+            <button id="audit-next-page" type="button" class="px-3 py-1.5 rounded-xl font-extrabold text-[#18181B] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              Siguiente &rarr;
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1966,10 +1991,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229173815"></script>
+  <script src="assets/js/geo-data.js?v=20261229174644"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229173815"></script>
-  <script src="assets/js/portal.js?v=20261229173815"></script>
+  <script src="assets/js/main.js?v=20261229174644"></script>
+  <script src="assets/js/portal.js?v=20261229174644"></script>
 </body>
 </html>

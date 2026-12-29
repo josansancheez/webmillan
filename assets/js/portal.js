@@ -35,6 +35,9 @@
     deletingStaffId: null,
     auditRetentionDays: 'never',
     auditTotalCount: 0,
+    auditPage: 1,
+    auditPageSize: 25,
+    auditTotalPages: 1,
     pendingAuditPurge: null,
     pendingDirectDocId: Number(new URLSearchParams(window.location.search).get('doc') || 0) || null,
     staffPage: 1,
@@ -1616,15 +1619,38 @@
   }
 
   async function loadAdminAudit() {
-    const res = await api('admin_activity_logs');
+    const res = await api('admin_activity_logs', {
+      query: { page: state.auditPage, per_page: state.auditPageSize },
+    });
     if (!res.ok) return;
     state.auditRetentionDays = res.retention_days || 'never';
     state.auditTotalCount = Number(res.total_count ?? (res.logs || []).length);
+    state.auditPage = Number(res.page || 1);
+    state.auditTotalPages = Number(res.total_pages || 1);
+
     const btnLbl = document.getElementById('audit-retention-btn-label');
     if (btnLbl) btnLbl.textContent = `Retención: ${formatAuditRetentionLabel(state.auditRetentionDays)}`;
     const cntLbl = document.getElementById('audit-total-count-label');
     if (cntLbl) cntLbl.textContent = `${state.auditTotalCount} ${state.auditTotalCount === 1 ? 'evento registrado' : 'eventos registrados'} actualmente`;
+
     const logs = res.logs || [];
+    const rangeEl = document.getElementById('audit-range-label');
+    const pageEl = document.getElementById('audit-page-label');
+    const prevBtn = document.getElementById('audit-prev-page');
+    const nextBtn = document.getElementById('audit-next-page');
+    if (rangeEl) {
+      if (state.auditTotalCount === 0) {
+        rangeEl.textContent = 'Mostrando 0 de 0 eventos';
+      } else {
+        const from = (state.auditPage - 1) * state.auditPageSize + 1;
+        const to = Math.min(state.auditTotalCount, from + logs.length - 1);
+        rangeEl.textContent = `Mostrando ${from}–${to} de ${state.auditTotalCount} eventos`;
+      }
+    }
+    if (pageEl) pageEl.textContent = `Página ${state.auditPage} / ${state.auditTotalPages}`;
+    if (prevBtn) prevBtn.disabled = state.auditPage <= 1;
+    if (nextBtn) nextBtn.disabled = state.auditPage >= state.auditTotalPages;
+
     const tbody = document.getElementById('admin-audit-tbody');
     if (logs.length === 0) {
       tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-sm text-[#71717A]">Sin actividad registrada todavía.</td></tr>';
@@ -3176,6 +3202,25 @@
     document.getElementById('btn-download-backup')?.addEventListener('click', () => {
       showToast('Generando copia de seguridad completa (.ZIP)...');
       window.location.href = `${API_URL}?action=admin_download_backup`;
+    });
+
+    // Paginación de Auditoría
+    document.getElementById('audit-page-size')?.addEventListener('change', (e) => {
+      state.auditPageSize = Number(e.target.value) || 25;
+      state.auditPage = 1;
+      loadAdminAudit();
+    });
+    document.getElementById('audit-prev-page')?.addEventListener('click', () => {
+      if (state.auditPage > 1) {
+        state.auditPage--;
+        loadAdminAudit();
+      }
+    });
+    document.getElementById('audit-next-page')?.addEventListener('click', () => {
+      if (state.auditPage < state.auditTotalPages) {
+        state.auditPage++;
+        loadAdminAudit();
+      }
     });
 
     // Retención y limpieza de Auditoría (solo Admin)
