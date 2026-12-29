@@ -1,1 +1,1 @@
-Ajustar campos obligatorios en subida de documentos: nº doc, fecha e importe obligatorios; estado y concepto opcionales
+Añadir aviso en configuración del perfil del cliente indicando que no modifica datos de facturación

@@ -2357,6 +2357,7 @@
       document.getElementById('prof-session-timeout').value = state.user.session_timeout || '1w';
       document.getElementById('prof-theme').value = state.user.theme || 'light';
       document.getElementById('profile-error').classList.add('hidden');
+      document.getElementById('profile-billing-notice')?.classList.toggle('hidden', isStaffUser());
       openModal('profile-modal');
     });
 
