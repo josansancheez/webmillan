@@ -39,6 +39,8 @@
     auditPageSize: 25,
     auditTotalPages: 1,
     pendingAuditPurge: null,
+    resendingDoc: null,
+    trashItems: [],
     pendingDirectDocId: Number(new URLSearchParams(window.location.search).get('doc') || 0) || null,
     staffPage: 1,
     staffPageSize: 25,
@@ -272,6 +274,19 @@
     }
   }
 
+  function getDueMeta(doc) {
+    if (!doc || !doc.due_date) return null;
+    const today = new Date().toISOString().slice(0, 10);
+    const isPast = String(doc.due_date) < today;
+    if (isPast && doc.doc_type === 'Presupuesto' && ['Pendiente', 'En revisión'].includes(doc.status)) {
+      return { expired: true, label: `Caducado (${formatDate(doc.due_date)})`, isOverdueInvoice: false };
+    }
+    if (isPast && ['Factura', 'Factura Proforma', 'Factura Simplificada'].includes(doc.doc_type) && doc.status === 'Pendiente') {
+      return { expired: true, label: `Vencida (${formatDate(doc.due_date)})`, isOverdueInvoice: true };
+    }
+    return { expired: false, label: `Vence: ${formatDate(doc.due_date)}`, isOverdueInvoice: false };
+  }
+
   function docTypeClasses(type) {
     switch (type) {
       case 'Factura':
@@ -423,6 +438,7 @@
   const ALL_MODAL_IDS = [
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
     'admin-staff-password-modal', 'audit-retention-modal', 'broadcast-modal',
+    'resend-doc-modal', 'resend-doc-other-modal', 'trash-modal',
     'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
     'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
     'client-picker-modal',
@@ -707,6 +723,7 @@
       .map((doc) => {
         const checked = state.selectedDocIds.has(Number(doc.id));
         const seen = Number(doc.is_seen_by_client) === 1;
+        const due = getDueMeta(doc);
         return `
           <tr class="hover:bg-[#F9FAFB] ${checked ? 'bg-zinc-100/70' : ''}">
             <td class="py-2.5 pl-4 pr-2 align-middle">
@@ -714,6 +731,7 @@
             </td>
             <td class="py-2.5 px-3 align-middle whitespace-nowrap text-xs font-mono text-[#52525B]">
               ${escapeHtml(formatDate(doc.doc_date))}
+              ${due ? `<span class="block mt-0.5 text-[10px] font-extrabold ${due.expired ? 'text-red-700' : 'text-[#71717A]'}">${escapeHtml(due.label)}</span>` : ''}
             </td>
             <td class="py-2.5 px-3 align-middle whitespace-nowrap">
               <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold ${docTypeClasses(doc.doc_type)}">${escapeHtml(doc.doc_type)}</span>
@@ -749,8 +767,12 @@
                 <button type="button" data-doc-action="view" data-id="${doc.id}" title="Ver documento PDF" aria-label="Ver documento PDF" class="inline-flex items-center justify-center p-1 rounded-lg bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition-transform hover:scale-105 cursor-pointer">
                   <img src="assets/img/icon-pdf.avif" alt="Ver PDF" class="w-6 h-6 object-contain rounded" />
                 </button>
+                <button type="button" data-doc-action="resend_email" data-id="${doc.id}" title="Reenviar por email" aria-label="Reenviar por email" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] text-[#18181B] cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                </button>
+                ${due && due.isOverdueInvoice ? `<button type="button" data-doc-action="remind" data-id="${doc.id}" title="Enviar recordatorio de pago" class="px-2 py-1 rounded-lg text-[10px] font-extrabold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">Recordar</button>` : ''}
                 <button type="button" data-doc-action="edit" data-id="${doc.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Editar</button>
-                ${isAdmin ? `<button type="button" data-doc-action="delete" data-id="${doc.id}" class="px-2 py-1 rounded-lg text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">×</button>` : ''}
+                ${isAdmin ? `<button type="button" data-doc-action="delete" data-id="${doc.id}" title="Enviar a Papelera (14 días)" class="px-2 py-1 rounded-lg text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">×</button>` : ''}
               </div>
             </td>
           </tr>
@@ -831,6 +853,7 @@
                       <span class="text-xs font-extrabold text-[#111111] font-mono">${escapeHtml(doc.doc_number)}</span>
                       <span class="text-xs text-[#71717A]">· ${escapeHtml(formatDate(doc.doc_date))}</span>
                       ${doc.status ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${statusClasses(doc.status)}">${escapeHtml(doc.status)}</span>` : ''}
+                      ${(() => { const due = getDueMeta(doc); return due ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${due.expired ? 'bg-red-50 text-red-700 border-red-200' : 'bg-zinc-100 text-zinc-700 border-zinc-200'}">${escapeHtml(due.label)}</span>` : ''; })()}
                     </div>
                     <p class="text-sm sm:text-base font-extrabold text-[#18181B] leading-snug">${escapeHtml(doc.title || `${doc.doc_type} ${doc.doc_number}`)}</p>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52525B]">
@@ -949,6 +972,8 @@
         document.getElementById('exec-open-inquiries').textContent = String(res.admin_summary.open_inquiries || 0);
         document.getElementById('exec-pending-quotes').textContent = String(res.admin_summary.pending_quotes || 0);
         document.getElementById('exec-pending-clients').textContent = String(res.admin_summary.pending_clients || 0);
+        const trashLbl = document.getElementById('trash-btn-label');
+        if (trashLbl) trashLbl.textContent = `Papelera (${res.admin_summary.trash_count || 0})`;
         document.getElementById('exec-pending-invoices').textContent = String(res.admin_summary.pending_invoices || 0);
       }
     } else {
@@ -1747,6 +1772,10 @@
       document.getElementById('adoc-sede').value = doc.sede;
       document.getElementById('adoc-notes').value = doc.notes || '';
       document.getElementById('adoc-internal-notes').value = doc.internal_notes || '';
+      const hasDue = Boolean(doc.due_date);
+      document.getElementById('adoc-due-enabled').checked = hasDue;
+      document.getElementById('adoc-due-date-box').classList.toggle('hidden', !hasDue);
+      document.getElementById('adoc-due-date').value = doc.due_date || '';
     } else {
       document.getElementById('admin-doc-modal-title').textContent = 'Subir Nuevo Documento PDF';
       document.getElementById('adoc-submit-btn').textContent = 'Subir y Notificar al Cliente';
@@ -1757,6 +1786,9 @@
       document.getElementById('adoc-date').value = new Date().toISOString().slice(0, 10);
       document.getElementById('adoc-status').value = '';
       document.getElementById('adoc-internal-notes').value = '';
+      document.getElementById('adoc-due-enabled').checked = false;
+      document.getElementById('adoc-due-date-box').classList.add('hidden');
+      document.getElementById('adoc-due-date').value = '';
       document.getElementById('adoc-new-dup-alert')?.classList.add('hidden');
       document.getElementById('adoc-existing-client-box').classList.remove('hidden');
       document.getElementById('adoc-new-client-box').classList.add('hidden');
@@ -1768,6 +1800,118 @@
   function formatAuditRetentionLabel(val) {
     if (val === 'never' || !val) return 'No borrar nunca';
     return `${val} días`;
+  }
+
+  function openResendDocModal(docId) {
+    const doc = (state.documents || []).find((d) => Number(d.id) === Number(docId));
+    if (!doc) return;
+    state.resendingDoc = doc;
+    document.getElementById('resend-doc-subtitle').textContent = `${doc.doc_type} ${doc.doc_number} · ${doc.client_name}`;
+    document.getElementById('resend-doc-client-email').textContent = doc.client_email || 'Sin correo registrado';
+    openModal('resend-doc-modal');
+  }
+
+  async function loadTrash() {
+    if (!isAdminUser()) return;
+    const res = await api('admin_list_trash');
+    if (!res.ok) return;
+    state.trashItems = res.items || [];
+    const trashLbl = document.getElementById('trash-btn-label');
+    if (trashLbl) trashLbl.textContent = `Papelera (${state.trashItems.length})`;
+    renderTrashList();
+  }
+
+  function renderTrashList() {
+    const el = document.getElementById('trash-list');
+    const emptyBtn = document.getElementById('btn-empty-trash');
+    const items = state.trashItems || [];
+    if (emptyBtn) emptyBtn.classList.toggle('hidden', items.length === 0);
+
+    if (items.length === 0) {
+      el.innerHTML = '<div class="p-10 text-center text-sm text-[#71717A]">La papelera está vacía.</div>';
+      return;
+    }
+
+    el.innerHTML = items
+      .map((it) => `
+        <div class="p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F9FAFB]">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${docTypeClasses(it.doc_type)}">${escapeHtml(it.doc_type)}</span>
+              <span class="font-mono text-xs font-extrabold text-[#111111]">${escapeHtml(it.doc_number)}</span>
+              <span class="text-xs font-extrabold text-[#111111]">· ${formatEuros(it.amount)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">Quedan ${it.days_left} ${it.days_left === 1 ? 'día' : 'días'}</span>
+            </div>
+            <p class="text-xs font-semibold text-[#3F3F46] mt-1 truncate">${escapeHtml(it.client_name)}${it.title ? ' — ' + escapeHtml(it.title) : ''}</p>
+            <p class="text-[11px] text-[#71717A]">Eliminado: ${escapeHtml(formatDateTimeEs(it.deleted_at))}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-trash-action="restore" data-id="${it.id}" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
+              Restaurar
+            </button>
+            <button type="button" data-trash-action="perm_delete" data-id="${it.id}" class="px-3 py-1.5 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer">
+              Borrar ya
+            </button>
+          </div>
+        </div>
+      `)
+      .join('');
+  }
+
+  function exportClientsToCsv() {
+    const q = (document.getElementById('admin-client-search')?.value || '').trim().toLowerCase();
+    const typeF = document.getElementById('admin-client-type-filter')?.value || 'all';
+    const statusF = document.getElementById('admin-client-status-filter')?.value || 'all';
+    const list = (state.clients || []).filter((c) => {
+      if (typeF !== 'all' && (c.client_type || 'Profesional') !== typeF) return false;
+      const isSuspended = Number(c.is_active) === 0;
+      const isPending = !isSuspended && Number(c.password_set) === 0;
+      if (statusF === 'active' && (isSuspended || isPending)) return false;
+      if (statusF === 'pending' && !isPending) return false;
+      if (statusF === 'suspended' && !isSuspended) return false;
+      if (q) {
+        const hay = `${c.name || ''} ${c.cif || ''} ${c.email || ''} ${c.phone || ''} ${c.address || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!list.length) {
+      showToast('No hay clientes para exportar con los filtros actuales.', 'error');
+      return;
+    }
+
+    const escCsv = (val) => {
+      const s = String(val ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const headers = [
+      'Razón Social / Nombre', 'CIF / DNI', 'Código Cliente', 'Tipo', 'Correo Electrónico',
+      'Teléfono', 'Dirección', 'Código Postal', 'Población', 'Provincia', 'País',
+      'Estado Acceso', 'Nº Documentos', 'Notas Internas',
+    ];
+    const lines = ['\uFEFF' + headers.map(escCsv).join(';')];
+    for (const c of list) {
+      const accState = Number(c.is_active) === 0
+        ? 'Suspendido'
+        : (Number(c.password_set) === 1 ? 'Activo' : 'Pendiente activar clave');
+      lines.push([
+        c.name, c.cif, c.client_code, c.client_type || 'Profesional', c.email,
+        c.phone, c.street || c.address, c.postal_code, c.city, c.province, c.country,
+        accState, c.doc_count || 0, c.internal_notes || '',
+      ].map(escCsv).join(';'));
+    }
+
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Clientes_Millan_Chiclana_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exportados ${list.length} clientes a CSV correctamente.`);
   }
 
   async function loadAdminAudit() {
@@ -2602,13 +2746,20 @@
       if (action === 'bank') openBankTransferModal(id);
       if (action === 'inquiry') openInquiryModal(id);
       if (action === 'edit') openAdminDocModal(id);
+      if (action === 'resend_email') openResendDocModal(id);
+      if (action === 'remind') {
+        withActionLock(`remind_${id}`, btn, async () => {
+          const res = await api('admin_send_payment_reminder', { method: 'POST', body: { doc_id: Number(id) } });
+          showToast(res.ok ? res.message : (res.error || 'Error al enviar recordatorio.'), res.ok ? 'success' : 'error');
+        });
+      }
       if (action === 'delete') {
         const doc = state.documents.find((d) => Number(d.id) === Number(id));
         state.deletingClientId = null;
         state.deletingDocId = Number(id);
         document.getElementById('delete-modal-desc').textContent = doc
-          ? `Se eliminará permanentemente ${doc.doc_type} ${doc.doc_number} ("${doc.title}") y su archivo PDF.`
-          : 'Esta acción no se puede deshacer.';
+          ? `${doc.doc_type} ${doc.doc_number} se enviará a la Papelera y se conservará 14 días antes de borrarse definitivamente.`
+          : 'El documento se enviará a la Papelera durante 14 días.';
         openModal('delete-modal');
       }
     };
@@ -3399,6 +3550,102 @@
       window.location.href = `${API_URL}?action=admin_download_backup`;
     });
 
+    // Fecha de vencimiento / validez opcional (desactivada por defecto)
+    document.getElementById('adoc-due-enabled')?.addEventListener('change', (e) => {
+      const checked = e.currentTarget.checked;
+      document.getElementById('adoc-due-date-box').classList.toggle('hidden', !checked);
+      if (!checked) {
+        document.getElementById('adoc-due-date').value = '';
+      }
+    });
+
+    // Exportar clientes a CSV
+    document.getElementById('btn-export-clients-csv')?.addEventListener('click', exportClientsToCsv);
+
+    // Reenviar documento por email (3 botones + segundo modal de otro correo)
+    document.getElementById('btn-resend-registered-email')?.addEventListener('click', (e) => {
+      if (!state.resendingDoc) return;
+      withActionLock('resend_doc_reg', e.currentTarget, async () => {
+        const res = await api('admin_resend_document_email', {
+          method: 'POST',
+          body: { doc_id: state.resendingDoc.id },
+        });
+        if (!res.ok) {
+          showToast(res.error || 'No se pudo reenviar el correo.', 'error');
+          return;
+        }
+        closeModal('resend-doc-modal');
+        showToast(res.message);
+      });
+    });
+    document.getElementById('btn-resend-other-email')?.addEventListener('click', () => {
+      if (!state.resendingDoc) return;
+      document.getElementById('resend-other-form').reset();
+      document.getElementById('resend-other-error').classList.add('hidden');
+      document.getElementById('resend-other-subtitle').textContent =
+        `${state.resendingDoc.doc_type} ${state.resendingDoc.doc_number}`;
+      openModal('resend-doc-other-modal');
+      setTimeout(() => document.getElementById('resend-other-email-input').focus(), 40);
+    });
+    document.getElementById('resend-other-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!state.resendingDoc) return;
+      withActionLock('resend_doc_other', e.currentTarget, async () => {
+        const err = document.getElementById('resend-other-error');
+        err.classList.add('hidden');
+        const email = document.getElementById('resend-other-email-input').value.trim();
+        if (!email || !email.includes('@')) {
+          err.textContent = 'Introduce una dirección de correo electrónico válida.';
+          err.classList.remove('hidden');
+          return;
+        }
+        const res = await api('admin_resend_document_email', {
+          method: 'POST',
+          body: { doc_id: state.resendingDoc.id, email },
+        });
+        if (!res.ok) {
+          err.textContent = res.error || 'No se pudo reenviar el documento.';
+          err.classList.remove('hidden');
+          return;
+        }
+        closeModal('resend-doc-other-modal');
+        closeModal('resend-doc-modal');
+        showToast(res.message);
+      });
+    });
+
+    // Papelera de Documentos (14 días, solo Admin)
+    document.getElementById('btn-open-trash')?.addEventListener('click', async () => {
+      await loadTrash();
+      openModal('trash-modal');
+    });
+    document.getElementById('trash-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-trash-action]');
+      if (!btn) return;
+      const act = btn.getAttribute('data-trash-action');
+      const id = Number(btn.getAttribute('data-id'));
+      if (act === 'restore') {
+        withActionLock(`restore_${id}`, btn, async () => {
+          const res = await api('admin_restore_document', { method: 'POST', body: { id } });
+          showToast(res.ok ? res.message : (res.error || 'Error al restaurar.'), res.ok ? 'success' : 'error');
+          if (res.ok) await Promise.all([loadTrash(), loadDocuments()]);
+        });
+      } else if (act === 'perm_delete') {
+        withActionLock(`pdel_${id}`, btn, async () => {
+          const res = await api('admin_permanent_delete_document', { method: 'POST', body: { id } });
+          showToast(res.ok ? res.message : (res.error || 'Error al eliminar.'), res.ok ? 'success' : 'error');
+          if (res.ok) await Promise.all([loadTrash(), loadDocuments()]);
+        });
+      }
+    });
+    document.getElementById('btn-empty-trash')?.addEventListener('click', (e) => {
+      withActionLock('empty_trash', e.currentTarget, async () => {
+        const res = await api('admin_empty_trash', { method: 'POST', body: {} });
+        showToast(res.ok ? res.message : (res.error || 'Error al vaciar papelera.'), res.ok ? 'success' : 'error');
+        if (res.ok) await Promise.all([loadTrash(), loadDocuments()]);
+      });
+    });
+
     // Envío Masivo de Avisos (Admin y Empleado / Comercial)
     document.getElementById('btn-open-broadcast')?.addEventListener('click', () => {
       document.getElementById('broadcast-form').reset();
@@ -3628,6 +3875,11 @@
         const alertBox = document.getElementById('portal-toast-container');
         if (alertBox && !alertBox.classList.contains('hidden')) {
           dismissPortalAlert();
+          return;
+        }
+        const resendOther = document.getElementById('resend-doc-other-modal');
+        if (resendOther && !resendOther.classList.contains('hidden')) {
+          closeModal('resend-doc-other-modal');
           return;
         }
         const picker = document.getElementById('client-picker-modal');

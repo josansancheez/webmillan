@@ -362,6 +362,25 @@ function getPortalSettings(PDO $pdo): array
     return $defaults;
 }
 
+function purgeExpiredTrashDocuments(PDO $pdo): int
+{
+    $stmt = $pdo->query("SELECT id, file_name FROM documents WHERE deleted_at != '' AND deleted_at < datetime('now', '-14 days')");
+    $expired = $stmt->fetchAll();
+    if (!$expired) {
+        return 0;
+    }
+    $del = $pdo->prepare('DELETE FROM documents WHERE id = ?');
+    $pdfDir = pdfStorageDir();
+    foreach ($expired as $doc) {
+        $filePath = $pdfDir . '/' . basename((string) $doc['file_name']);
+        if (is_file($filePath)) {
+            @unlink($filePath);
+        }
+        $del->execute([(int) $doc['id']]);
+    }
+    return count($expired);
+}
+
 function pruneAuditLogsByRetention(PDO $pdo): int
 {
     $settings = getPortalSettings($pdo);
@@ -549,6 +568,12 @@ function initSchemaAndSeed(PDO $pdo): void
     }
     if (!in_array('internal_notes', $docCols, true)) {
         $pdo->exec("ALTER TABLE documents ADD COLUMN internal_notes TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('due_date', $docCols, true)) {
+        $pdo->exec("ALTER TABLE documents ADD COLUMN due_date TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('deleted_at', $docCols, true)) {
+        $pdo->exec("ALTER TABLE documents ADD COLUMN deleted_at TEXT NOT NULL DEFAULT ''");
     }
 
     $pdo->exec("
@@ -1305,8 +1330,11 @@ try {
             $user = requireAuth($pdo);
             $isStaff = isStaffRole($user['role']);
             $isAdmin = ($user['role'] === 'admin');
+            if ($isStaff) {
+                purgeExpiredTrashDocuments($pdo);
+            }
 
-            $where = [];
+            $where = ["d.deleted_at = ''"];
             $params = [];
 
             if (!$isStaff) {
@@ -1381,8 +1409,8 @@ try {
 
             // Años disponibles y KPIs sobre el conjunto del usuario (o global si staff)
             $baseSql = $isStaff
-                ? 'SELECT doc_type, status, amount, is_seen_by_client, strftime(\'%Y\', doc_date) AS yr FROM documents'
-                : 'SELECT doc_type, status, amount, is_seen_by_client, strftime(\'%Y\', doc_date) AS yr FROM documents WHERE user_id = ?';
+                ? "SELECT doc_type, status, amount, is_seen_by_client, strftime('%Y', doc_date) AS yr FROM documents WHERE deleted_at = ''"
+                : "SELECT doc_type, status, amount, is_seen_by_client, strftime('%Y', doc_date) AS yr FROM documents WHERE deleted_at = '' AND user_id = ?";
             $baseStmt = $pdo->prepare($baseSql);
             $baseStmt->execute($isStaff ? [] : [(int) $user['id']]);
             $allRows = $baseStmt->fetchAll();
@@ -1427,9 +1455,10 @@ try {
             if ($isStaff) {
                 $adminSummary = [
                     'open_inquiries'  => (int) $pdo->query("SELECT COUNT(*) FROM document_inquiries WHERE status != 'Respondida'")->fetchColumn(),
-                    'pending_quotes'  => (int) $pdo->query("SELECT COUNT(*) FROM documents WHERE doc_type = 'Presupuesto' AND status IN ('Pendiente', 'En revisión')")->fetchColumn(),
+                    'pending_quotes'  => (int) $pdo->query("SELECT COUNT(*) FROM documents WHERE deleted_at = '' AND doc_type = 'Presupuesto' AND status IN ('Pendiente', 'En revisión')")->fetchColumn(),
                     'pending_clients' => (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'cliente' AND password_set = 0 AND is_active = 1")->fetchColumn(),
                     'pending_invoices'=> $stats['pending_invoices_count'],
+                    'trash_count'     => (int) $pdo->query("SELECT COUNT(*) FROM documents WHERE deleted_at != ''")->fetchColumn(),
                 ];
             }
 
@@ -1460,7 +1489,7 @@ try {
             $stmt->execute([$id]);
             $doc = $stmt->fetch();
 
-            if (!$doc) {
+            if (!$doc || (!empty($doc['deleted_at']) && $user['role'] !== 'admin')) {
                 http_response_code(404);
                 echo 'Documento no encontrado.';
                 exit;
@@ -1501,7 +1530,7 @@ try {
             $user = requireAuth($pdo);
             $isStaff = isStaffRole($user['role']);
 
-            $where = [];
+            $where = ["d.deleted_at = ''"];
             $params = [];
 
             if (!$isStaff) {
@@ -1836,7 +1865,7 @@ try {
                        u.email_notifications, u.password_set, u.privacy_accepted_at, u.created_at,
                        COUNT(d.id) AS doc_count
                 FROM users u
-                LEFT JOIN documents d ON d.user_id = u.id
+                LEFT JOIN documents d ON d.user_id = u.id AND d.deleted_at = ''
                 WHERE u.role = 'cliente'
                 GROUP BY u.id
                 ORDER BY u.name ASC
@@ -2131,6 +2160,10 @@ try {
                 respond(['ok' => false, 'error' => 'El importe (€) es obligatorio.'], 422);
             }
             $amount = round((float) $rawAmount, 2);
+            $dueDate = cleanText($_POST['due_date'] ?? '', 20);
+            if ($dueDate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate)) {
+                $dueDate = '';
+            }
             $notes = cleanText($_POST['notes'] ?? '', 1200);
             $internalNotes = cleanText($_POST['internal_notes'] ?? '', 1500);
             $displayTitle = $title !== '' ? $title : "{$docType} {$docNumber}";
@@ -2151,14 +2184,15 @@ try {
 
             $pdo->prepare("
                 INSERT INTO documents
-                    (user_id, doc_number, doc_type, title, doc_date, amount, status, sede, notes, internal_notes, file_name, original_name, file_size, is_seen_by_client)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                    (user_id, doc_number, doc_type, title, doc_date, due_date, amount, status, sede, notes, internal_notes, file_name, original_name, file_size, is_seen_by_client)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
             ")->execute([
                 $clientId,
                 $docNumber,
                 $docType,
                 $title,
                 $docDate,
+                $dueDate,
                 $amount,
                 $status,
                 $sede,
@@ -2262,6 +2296,12 @@ try {
                 respond(['ok' => false, 'error' => 'El importe (€) es obligatorio.'], 422);
             }
             $amount = round((float) $rawAmount, 2);
+            $dueDate = array_key_exists('due_date', $_POST)
+                ? cleanText($_POST['due_date'], 20)
+                : (string) ($existing['due_date'] ?? '');
+            if ($dueDate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate)) {
+                $dueDate = '';
+            }
             $notes = cleanText($_POST['notes'] ?? $existing['notes'], 1200);
             $internalNotes = array_key_exists('internal_notes', $_POST)
                 ? cleanText($_POST['internal_notes'], 1500)
@@ -2284,10 +2324,10 @@ try {
 
             $pdo->prepare("
                 UPDATE documents
-                SET doc_number = ?, doc_type = ?, title = ?, doc_date = ?, amount = ?, status = ?, sede = ?, notes = ?, internal_notes = ?,
+                SET doc_number = ?, doc_type = ?, title = ?, doc_date = ?, due_date = ?, amount = ?, status = ?, sede = ?, notes = ?, internal_notes = ?,
                     file_name = ?, original_name = ?, file_size = ?, updated_at = datetime('now')
                 WHERE id = ?
-            ")->execute([$docNumber, $docType, $title, $docDate, $amount, $status, $sede, $notes, $internalNotes, $fileName, $origName, $fileSize, $id]);
+            ")->execute([$docNumber, $docType, $title, $docDate, $dueDate, $amount, $status, $sede, $notes, $internalNotes, $fileName, $origName, $fileSize, $id]);
 
             // Notificar automáticamente al cliente si una factura pasa a estado Pagada
             $notifiedPaid = false;
@@ -2379,24 +2419,178 @@ try {
             if ($method !== 'POST') {
                 respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
             }
-            requireAdmin($pdo);
+            $adminActor = requireAdmin($pdo);
             $body = getJsonBody();
             $id = (int) ($body['id'] ?? 0);
 
-            $stmt = $pdo->prepare('SELECT * FROM documents WHERE id = ?');
+            $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND deleted_at = ''");
             $stmt->execute([$id]);
             $doc = $stmt->fetch();
             if (!$doc) {
                 respond(['ok' => false, 'error' => 'Documento no encontrado.'], 404);
             }
 
-            $filePath = pdfStorageDir() . '/' . basename($doc['file_name']);
+            $pdo->prepare("UPDATE documents SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")->execute([$id]);
+            logActivity($pdo, $adminActor, 'Documento a papelera', "{$doc['doc_type']} {$doc['doc_number']} (se conservará 14 días)");
+            respond(['ok' => true, 'message' => "Documento {$doc['doc_number']} enviado a la Papelera (podrás restaurarlo durante 14 días)."]);
+
+        case 'admin_list_trash':
+            requireAdmin($pdo);
+            purgeExpiredTrashDocuments($pdo);
+            $stmt = $pdo->query("
+                SELECT d.id, d.doc_number, d.doc_type, d.title, d.doc_date, d.amount, d.deleted_at,
+                       u.name AS client_name, u.cif AS client_cif
+                FROM documents d
+                JOIN users u ON u.id = d.user_id
+                WHERE d.deleted_at != ''
+                ORDER BY d.deleted_at DESC, d.id DESC
+            ");
+            $items = $stmt->fetchAll();
+            $nowTs = time();
+            foreach ($items as &$it) {
+                $delTs = strtotime((string) $it['deleted_at']) ?: $nowTs;
+                $elapsedDays = (int) floor(max(0, $nowTs - $delTs) / 86400);
+                $it['days_left'] = max(0, 14 - $elapsedDays);
+            }
+            unset($it);
+            respond(['ok' => true, 'items' => $items]);
+
+        case 'admin_restore_document':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $id = (int) ($body['id'] ?? 0);
+            $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND deleted_at != ''");
+            $stmt->execute([$id]);
+            $doc = $stmt->fetch();
+            if (!$doc) {
+                respond(['ok' => false, 'error' => 'Documento no encontrado en la papelera.'], 404);
+            }
+            $pdo->prepare("UPDATE documents SET deleted_at = '', updated_at = datetime('now') WHERE id = ?")->execute([$id]);
+            logActivity($pdo, $adminActor, 'Documento restaurado', "{$doc['doc_type']} {$doc['doc_number']} restaurado desde papelera");
+            respond(['ok' => true, 'message' => "Documento {$doc['doc_number']} restaurado correctamente."]);
+
+        case 'admin_permanent_delete_document':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $body = getJsonBody();
+            $id = (int) ($body['id'] ?? 0);
+            $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND deleted_at != ''");
+            $stmt->execute([$id]);
+            $doc = $stmt->fetch();
+            if (!$doc) {
+                respond(['ok' => false, 'error' => 'Documento no encontrado en la papelera.'], 404);
+            }
+            $filePath = pdfStorageDir() . '/' . basename((string) $doc['file_name']);
             if (is_file($filePath)) {
                 @unlink($filePath);
             }
-
             $pdo->prepare('DELETE FROM documents WHERE id = ?')->execute([$id]);
-            respond(['ok' => true, 'message' => "Documento {$doc['doc_number']} eliminado correctamente."]);
+            logActivity($pdo, $adminActor, 'Documento borrado definitivo', "{$doc['doc_type']} {$doc['doc_number']}");
+            respond(['ok' => true, 'message' => "Documento {$doc['doc_number']} eliminado definitivamente."]);
+
+        case 'admin_empty_trash':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $adminActor = requireAdmin($pdo);
+            $rows = $pdo->query("SELECT id, file_name FROM documents WHERE deleted_at != ''")->fetchAll();
+            $pdfDir = pdfStorageDir();
+            $del = $pdo->prepare('DELETE FROM documents WHERE id = ?');
+            foreach ($rows as $r) {
+                $fp = $pdfDir . '/' . basename((string) $r['file_name']);
+                if (is_file($fp)) {
+                    @unlink($fp);
+                }
+                $del->execute([(int) $r['id']]);
+            }
+            $cnt = count($rows);
+            logActivity($pdo, $adminActor, 'Papelera vaciada', "{$cnt} documentos eliminados definitivamente");
+            respond(['ok' => true, 'deleted' => $cnt, 'message' => "Papelera vaciada ({$cnt} " . ($cnt === 1 ? 'documento eliminado' : 'documentos eliminados') . ').']);
+
+        case 'admin_resend_document_email':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $staffActor = requireStaff($pdo);
+            $body = getJsonBody();
+            $docId = (int) ($body['doc_id'] ?? 0);
+            $customEmail = strtolower(cleanText($body['email'] ?? '', 160));
+
+            $stmt = $pdo->prepare("SELECT d.*, u.name AS client_name, u.email AS client_email, u.email_direct_link FROM documents d JOIN users u ON u.id = d.user_id WHERE d.id = ? AND d.deleted_at = ''");
+            $stmt->execute([$docId]);
+            $doc = $stmt->fetch();
+            if (!$doc) {
+                respond(['ok' => false, 'error' => 'Documento no encontrado.'], 404);
+            }
+
+            $targetEmail = $customEmail !== '' ? $customEmail : strtolower((string) $doc['client_email']);
+            if (!filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
+                respond(['ok' => false, 'error' => 'Introduce una dirección de correo electrónico válida.'], 422);
+            }
+
+            $displayTitle = $doc['title'] !== '' ? $doc['title'] : "{$doc['doc_type']} {$doc['doc_number']}";
+            $portalLink = 'https://millanchiclana.com/portal-clientes';
+            if (!isset($doc['email_direct_link']) || (int) $doc['email_direct_link'] === 1) {
+                $portalLink .= '?doc=' . $docId;
+            }
+            $mailBody = "Hola {$doc['client_name']},\n\n"
+                . "Te reenviamos la información de tu documento disponible en el Portal de Clientes de Millán Chiclana:\n"
+                . "- Tipo: {$doc['doc_type']}\n"
+                . "- Número: {$doc['doc_number']}\n"
+                . "- Concepto: {$displayTitle}\n"
+                . "- Fecha: {$doc['doc_date']}\n"
+                . "- Importe: " . number_format((float) $doc['amount'], 2, ',', '.') . " €\n\n"
+                . "Accede para visualizarlo o descargarlo en PDF:\n{$portalLink}\n\n"
+                . "Un saludo,\nMillán Chiclana · Tel. 956 53 61 04";
+
+            $sent = sendPortalEmail($targetEmail, "Reenvío: {$doc['doc_type']} {$doc['doc_number']} — Millán Chiclana", $mailBody, $pdo);
+            logActivity($pdo, $staffActor, 'Documento reenviado por email', "{$doc['doc_type']} {$doc['doc_number']} -> {$targetEmail}");
+            respond([
+                'ok'        => true,
+                'mail_sent' => $sent,
+                'message'   => "Documento {$doc['doc_number']} reenviado a {$targetEmail}.",
+            ]);
+
+        case 'admin_send_payment_reminder':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $staffActor = requireStaff($pdo);
+            $body = getJsonBody();
+            $docId = (int) ($body['doc_id'] ?? 0);
+
+            $stmt = $pdo->prepare("SELECT d.*, u.name AS client_name, u.email AS client_email, u.email_notifications FROM documents d JOIN users u ON u.id = d.user_id WHERE d.id = ? AND d.deleted_at = ''");
+            $stmt->execute([$docId]);
+            $doc = $stmt->fetch();
+            if (!$doc) {
+                respond(['ok' => false, 'error' => 'Documento no encontrado.'], 404);
+            }
+
+            $dueStr = !empty($doc['due_date']) ? " (vencimiento: {$doc['due_date']})" : '';
+            $amountFmt = number_format((float) $doc['amount'], 2, ',', '.') . ' €';
+            $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, ?, ?, ?, 0)')
+                ->execute([
+                    (int) $doc['user_id'],
+                    $docId,
+                    "Recordatorio de pago: {$doc['doc_number']}",
+                    "Te recordamos que tu {$doc['doc_type']} {$doc['doc_number']} por importe de {$amountFmt}{$dueStr} figura pendiente de pago.",
+                ]);
+
+            if ((int) ($doc['email_notifications'] ?? 0) === 1 && !empty($doc['client_email'])) {
+                $mailBody = "Hola {$doc['client_name']},\n\n"
+                    . "Te enviamos un recordatorio amistoso de que el documento {$doc['doc_type']} {$doc['doc_number']} por importe de {$amountFmt}{$dueStr} figura actualmente pendiente de pago en tu Portal de Clientes.\n\n"
+                    . "Puedes consultar los datos de transferencia y descargar el PDF en:\nhttps://millanchiclana.com/portal-clientes?doc={$docId}\n\n"
+                    . "Si ya realizaste el pago recientemente, por favor ignora este mensaje.\n\nUn saludo,\nMillán Chiclana · Tel. 956 53 61 04";
+                sendPortalEmail($doc['client_email'], "Recordatorio de pago: {$doc['doc_number']} — Millán Chiclana", $mailBody, $pdo);
+            }
+
+            logActivity($pdo, $staffActor, 'Recordatorio de pago', "{$doc['doc_number']} -> {$doc['client_name']}");
+            respond(['ok' => true, 'message' => "Recordatorio de pago enviado a {$doc['client_name']}."]);
 
         case 'admin_resolve_inquiry':
             if ($method !== 'POST') {
@@ -2856,13 +3050,13 @@ try {
                 respond(['ok' => false, 'error' => 'No tienes permiso para ver las estadísticas. Solicita acceso al Administrador.'], 403);
             }
             $year = cleanText($_GET['year'] ?? 'all', 10);
-            $yearsRows = $pdo->query("SELECT DISTINCT strftime('%Y', doc_date) AS yr FROM documents WHERE doc_date != '' ORDER BY yr DESC")->fetchAll();
+            $yearsRows = $pdo->query("SELECT DISTINCT strftime('%Y', doc_date) AS yr FROM documents WHERE deleted_at = '' AND doc_date != '' ORDER BY yr DESC")->fetchAll();
             $years = array_values(array_filter(array_column($yearsRows, 'yr')));
 
-            $where = '';
+            $where = "WHERE d.deleted_at = ''";
             $params = [];
             if ($year !== '' && $year !== 'all' && preg_match('/^\d{4}$/', $year)) {
-                $where = "WHERE strftime('%Y', d.doc_date) = ?";
+                $where = "WHERE d.deleted_at = '' AND strftime('%Y', d.doc_date) = ?";
                 $params[] = $year;
             } else {
                 $year = 'all';

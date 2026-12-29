@@ -1,1 +1,1 @@
-Añadir envío masivo de avisos a clientes o usuarios desde Admin y Empleado con notificación y email opcional
+Añadir reenvío de documentos por email (3 botones + otro correo), exportar clientes CSV, vencimiento opcional y papelera 14 días

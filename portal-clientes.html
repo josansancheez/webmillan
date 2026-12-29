@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229185849" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229185849" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229185849" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229185849" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229191713" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229191713" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229191713" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229191713" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229185849" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229191713" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -541,6 +541,10 @@
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
               <span id="docs-count-label" class="text-xs font-bold text-[#52525B]">0 documentos</span>
+              <button id="btn-open-trash" type="button" data-admin-only="1" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span id="trash-btn-label">Papelera (0)</span>
+              </button>
               <button id="btn-open-zip-modal" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-[#EDEDEF] hover:bg-[#E4E4E7] border border-[#D4D4D8] transition-colors cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 <span>Descargar ZIP</span>
@@ -709,10 +713,16 @@
               <h2 class="text-base font-extrabold text-[#18181B]">Clientes del Portal</h2>
               <p class="text-xs text-[#52525B]">Se crean automáticamente al subir su primera factura o manualmente desde aquí.</p>
             </div>
-            <button id="btn-admin-new-client" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green shadow-sm cursor-pointer">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-              <span>Crear Cliente</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-export-clients-csv" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-[#111111] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB] transition-colors cursor-pointer">
+                <svg class="w-4 h-4 text-[#52525B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Exportar CSV</span>
+              </button>
+              <button id="btn-admin-new-client" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green shadow-sm cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                <span>Crear Cliente</span>
+              </button>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input id="admin-client-search" type="search" placeholder="Buscar por razón social, CIF/DNI o correo..." class="px-3.5 py-2 rounded-xl border border-[#D1D5DB] bg-white text-xs sm:text-sm" />
@@ -1248,6 +1258,18 @@
               <option value="Sede Almacén (N16)">Sede Almacén (N16)</option>
               <option value="Ambas Sedes">Ambas Sedes</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Fecha de vencimiento / validez (desactivada por defecto) -->
+        <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-2.5">
+          <label class="inline-flex items-center gap-2 text-xs font-extrabold text-[#3F3F46] cursor-pointer">
+            <input id="adoc-due-enabled" type="checkbox" class="w-4 h-4 accent-[#111111] cursor-pointer" />
+            <span>Activar fecha de vencimiento / validez</span>
+          </label>
+          <div id="adoc-due-date-box" class="hidden">
+            <label for="adoc-due-date" class="block text-[11px] font-extrabold uppercase text-[#52525B] mb-1">Fecha límite (vencimiento de factura o validez de presupuesto)</label>
+            <input id="adoc-due-date" name="due_date" type="date" class="w-full sm:w-56 px-3 py-2 rounded-xl border border-[#D1D5DB] bg-white text-sm" />
           </div>
         </div>
 
@@ -2050,6 +2072,92 @@
     </div>
   </div>
 
+  <!-- MODAL STAFF: REENVIAR DOCUMENTO POR EMAIL (3 BOTONES) -->
+  <div id="resend-doc-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="resend-doc-title">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <div>
+          <h3 id="resend-doc-title" class="text-base font-extrabold">Reenviar documento por email</h3>
+          <p id="resend-doc-subtitle" class="text-xs text-gray-300"></p>
+        </div>
+        <button type="button" data-close-modal="resend-doc-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] text-xs">
+          <span class="block font-extrabold uppercase text-[#71717A] text-[10px]">Correo registrado en la app</span>
+          <p id="resend-doc-client-email" class="font-extrabold text-sm text-[#111111] mt-0.5 break-all"></p>
+        </div>
+        <p class="text-xs text-[#52525B]">¿A qué dirección de correo deseas reenviar este documento?</p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-resend-registered-email" type="button" class="w-full px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold btn-primary-green cursor-pointer">
+            Enviar al correo del cliente
+          </button>
+          <button id="btn-resend-other-email" type="button" class="w-full px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#111111] bg-[#EDEDEF] hover:bg-[#E4E4E7] border border-[#D4D4D8] cursor-pointer">
+            Enviar a otra dirección de correo
+          </button>
+          <button type="button" data-close-modal="resend-doc-modal" class="w-full px-4 py-2.5 rounded-xl text-xs font-bold text-[#52525B] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL STAFF: OTRA DIRECCIÓN DE CORREO PARA REENVIAR -->
+  <div id="resend-doc-other-modal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="resend-other-title">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-[#E5E7EB] overflow-hidden">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between">
+        <div>
+          <h3 id="resend-other-title" class="text-base font-extrabold">Enviar a otro correo</h3>
+          <p id="resend-other-subtitle" class="text-xs text-gray-300"></p>
+        </div>
+        <button type="button" data-close-modal="resend-doc-other-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="resend-other-form" class="p-6 space-y-4" novalidate>
+        <div id="resend-other-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+        <div>
+          <label for="resend-other-email-input" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Correo electrónico de destino <span class="text-red-600">*</span></label>
+          <input id="resend-other-email-input" type="email" required placeholder="Ej. contabilidad@empresa.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+        </div>
+        <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
+          <p class="text-[11px] text-[#71717A]"><span class="text-red-600 font-extrabold">*</span> Obligatorio</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" data-close-modal="resend-doc-other-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Enviar correo</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SOLO ADMIN: PAPELERA DE DOCUMENTOS (14 DÍAS) -->
+  <div id="trash-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="trash-modal-title">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="trash-modal-title" class="text-base font-extrabold">Papelera de Documentos (14 días)</h3>
+          <p class="text-xs text-gray-300">Los documentos eliminados se conservan 14 días antes de borrarse definitivamente.</p>
+        </div>
+        <button type="button" data-close-modal="trash-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="trash-list" class="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#F3F4F6]"></div>
+      <div class="px-6 py-4 border-t border-[#E5E7EB] bg-[#F9FAFB] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <button id="btn-empty-trash" type="button" class="hidden px-4 py-2 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-700 text-white cursor-pointer">
+          Vaciar papelera
+        </button>
+        <button type="button" data-close-modal="trash-modal" class="ml-auto px-4 py-2 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#EDEDEF] hover:bg-[#E4E4E7] cursor-pointer">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ALERTAS CENTRADAS DE VALIDACIÓN (ESTILO BOOTSTRAP) -->
   <div id="portal-toast-container" class="hidden fixed inset-0 z-[80] bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4" role="status" aria-live="polite"></div>
 
@@ -2068,10 +2176,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229185849"></script>
+  <script src="assets/js/geo-data.js?v=20261229191713"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229185849"></script>
-  <script src="assets/js/portal.js?v=20261229185849"></script>
+  <script src="assets/js/main.js?v=20261229191713"></script>
+  <script src="assets/js/portal.js?v=20261229191713"></script>
 </body>
 </html>
