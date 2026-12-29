@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229163458" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229163458" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261229163458" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229163458" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261229163656" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261229163656" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261229163656" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261229163656" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261229163458" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261229163656" />
   <style>
     /* Modo Oscuro del Portal de Clientes */
     html.portal-dark body { background-color: #09090B !important; color: #F4F4F5 !important; }
@@ -1296,12 +1296,6 @@
       </div>
       <form id="profile-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1" novalidate>
         <div id="profile-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
-        <div id="profile-billing-notice" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs leading-relaxed flex items-start gap-2.5">
-          <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <p>
-            <strong class="font-extrabold">Aviso importante:</strong> Estos cambios actualizan tus datos únicamente dentro de la aplicación, pero <strong class="font-extrabold">no modifican tus datos de facturación</strong>. Si necesitas realizar alguna modificación fiscal o de facturación, llámanos al <a href="tel:956536104" class="font-extrabold underline hover:text-amber-800">956 53 61 04</a> o escríbenos a <a href="mailto:millan@millanchiclana.com" class="font-extrabold underline hover:text-amber-800">millan@millanchiclana.com</a>.
-          </p>
-        </div>
         <div>
           <label for="prof-name" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Razón social o Nombre y apellidos <span class="text-red-600">*</span></label>
           <input id="prof-name" type="text" required placeholder="Ej. Reformas Bahía S.L. o Rafael Montero Rodríguez" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] text-sm" />
@@ -1388,6 +1382,13 @@
           <button id="btn-open-change-password" type="button" class="px-4 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-white hover:bg-[#EDEDEF] border border-[#D1D5DB] transition-colors cursor-pointer">
             Cambiar contraseña
           </button>
+        </div>
+
+        <div id="profile-billing-notice" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs leading-relaxed flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <p>
+            <strong class="font-extrabold">Aviso importante:</strong> Estos cambios actualizan tus datos únicamente dentro de la aplicación, pero <strong class="font-extrabold">no modifican tus datos de facturación</strong>. Si necesitas realizar alguna modificación fiscal o de facturación, llámanos al <a href="tel:956536104" class="font-extrabold underline hover:text-amber-800">956 53 61 04</a> o escríbenos a <a href="mailto:millan@millanchiclana.com" class="font-extrabold underline hover:text-amber-800">millan@millanchiclana.com</a>.
+          </p>
         </div>
 
         <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
@@ -1634,10 +1635,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261229163458"></script>
+  <script src="assets/js/geo-data.js?v=20261229163656"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261229163458"></script>
-  <script src="assets/js/portal.js?v=20261229163458"></script>
+  <script src="assets/js/main.js?v=20261229163656"></script>
+  <script src="assets/js/portal.js?v=20261229163656"></script>
 </body>
 </html>

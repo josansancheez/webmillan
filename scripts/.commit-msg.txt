@@ -1,1 +1,1 @@
-Añadir aviso en configuración del perfil del cliente indicando que no modifica datos de facturación
+Mover aviso de datos de facturación a la parte inferior del modal de perfil
