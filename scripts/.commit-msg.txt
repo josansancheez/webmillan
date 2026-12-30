@@ -1,1 +1,1 @@
-Añadir Centro de Ayuda interactivo en el header adaptado por rol con buscador instantáneo
+Añadir modal de envío directo de email de soporte a millan@millanchiclana.com desde el Centro de Ayuda

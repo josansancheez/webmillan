@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261230160124" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261230160124" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261230160124" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261230160124" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261230190947" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261230190947" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261230190947" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261230190947" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261230160124" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261230190947" />
   <style>
     /* Modo Oscuro completo del Portal de Clientes */
     html.portal-dark { color-scheme: dark; }
@@ -2518,9 +2518,9 @@
             <a href="tel:956536104" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-[#111111] hover:bg-gray-200 transition-colors">
               Tel. 956 53 61 04
             </a>
-            <a href="mailto:millan@millanchiclana.com" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white transition-colors">
+            <button id="btn-open-help-email" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer">
               Escribir email
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -2530,6 +2530,53 @@
           Entendido
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ENVIAR EMAIL DE SOPORTE A MILLÁN CHICLANA -->
+  <div id="help-email-modal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="help-email-title">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="help-email-title" class="text-base font-extrabold">Enviar email a Millán Chiclana</h3>
+          <p class="text-xs text-gray-300">Se enviará directamente a millan@millanchiclana.com</p>
+        </div>
+        <button type="button" data-close-modal="help-email-modal" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="help-email-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1" novalidate>
+        <div id="help-email-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold"></div>
+        <div>
+          <label for="help-email-name" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Nombre o Razón social <span class="text-red-600">*</span></label>
+          <input id="help-email-name" type="text" required placeholder="Ej. Reformas Bahía S.L." class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="help-email-from" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Tu correo electrónico <span class="text-red-600">*</span></label>
+            <input id="help-email-from" type="email" required placeholder="Ej. cliente@empresa.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+          </div>
+          <div>
+            <label for="help-email-phone" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Teléfono</label>
+            <input id="help-email-phone" type="tel" placeholder="Ej. 600 123 456" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+          </div>
+        </div>
+        <div>
+          <label for="help-email-subject" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Asunto <span class="text-red-600">*</span></label>
+          <input id="help-email-subject" type="text" required maxlength="120" placeholder="Ej. Cambio de datos fiscales o consulta sobre el portal" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm" />
+        </div>
+        <div>
+          <label for="help-email-message" class="block text-xs font-extrabold uppercase text-[#3F3F46] mb-1">Mensaje <span class="text-red-600">*</span></label>
+          <textarea id="help-email-message" rows="4" required maxlength="2000" placeholder="Cuéntanos en qué podemos ayudarte..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-[#F9FAFB] focus:bg-white focus:border-[#111111] focus:outline-none text-sm"></textarea>
+        </div>
+        <div class="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-2.5">
+          <p class="text-[11px] text-[#71717A]"><span class="text-red-600 font-extrabold">*</span> Obligatorio</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" data-close-modal="help-email-modal" class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#3F3F46] bg-[#F4F4F5] hover:bg-[#E4E4E7] cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">Enviar email</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -2563,10 +2610,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261230160124"></script>
+  <script src="assets/js/geo-data.js?v=20261230190947"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261230160124"></script>
-  <script src="assets/js/portal.js?v=20261230160124"></script>
+  <script src="assets/js/main.js?v=20261230190947"></script>
+  <script src="assets/js/portal.js?v=20261230190947"></script>
 </body>
 </html>

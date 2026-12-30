@@ -450,7 +450,7 @@
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
     'admin-staff-password-modal', 'audit-retention-modal', 'broadcast-modal',
     'resend-doc-modal', 'resend-doc-other-modal', 'trash-modal', 'logout-confirm-modal',
-    'quote-must-view-modal', 'quote-accept-confirm-modal', 'help-modal',
+    'quote-must-view-modal', 'quote-accept-confirm-modal', 'help-modal', 'help-email-modal',
     'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
     'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
     'client-picker-modal',
@@ -3659,6 +3659,66 @@
     document.getElementById('help-modal')?.addEventListener('click', (e) => {
       if (e.target.id === 'help-modal') closeModal('help-modal');
     });
+    document.getElementById('btn-open-help-email')?.addEventListener('click', () => {
+      document.getElementById('help-email-form').reset();
+      document.getElementById('help-email-error').classList.add('hidden');
+      if (state.user) {
+        document.getElementById('help-email-name').value = state.user.name || '';
+        document.getElementById('help-email-from').value = state.user.email || '';
+        document.getElementById('help-email-phone').value = state.user.phone || '';
+      }
+      openModal('help-email-modal');
+      setTimeout(() => {
+        const focusEl = state.user
+          ? document.getElementById('help-email-subject')
+          : document.getElementById('help-email-name');
+        focusEl?.focus();
+      }, 40);
+    });
+    document.getElementById('help-email-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      withActionLock('send_support_email', e.currentTarget, async () => {
+        const err = document.getElementById('help-email-error');
+        err.classList.add('hidden');
+        const name = document.getElementById('help-email-name').value.trim();
+        const email = document.getElementById('help-email-from').value.trim();
+        const phone = document.getElementById('help-email-phone').value.trim();
+        const subject = document.getElementById('help-email-subject').value.trim();
+        const message = document.getElementById('help-email-message').value.trim();
+        if (name.length < 2) {
+          err.textContent = 'Introduce tu nombre o razón social.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (!email || !email.includes('@')) {
+          err.textContent = 'Introduce un correo electrónico válido.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (subject.length < 3) {
+          err.textContent = 'El asunto debe tener al menos 3 caracteres.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (message.length < 10) {
+          err.textContent = 'Escribe tu mensaje con un poco más de detalle (mínimo 10 caracteres).';
+          err.classList.remove('hidden');
+          return;
+        }
+        const res = await api('send_support_email', {
+          method: 'POST',
+          body: { name, email, phone, subject, message },
+        });
+        if (!res.ok) {
+          err.textContent = res.error || 'No se pudo enviar el correo.';
+          err.classList.remove('hidden');
+          return;
+        }
+        closeModal('help-email-modal');
+        closeModal('help-modal');
+        showToast(res.message);
+      });
+    });
 
     // Modal aviso "ver presupuesto antes" + Modal confirmación de aceptación
     document.getElementById('btn-must-view-open-pdf')?.addEventListener('click', () => {
@@ -3998,6 +4058,11 @@
         const alertBox = document.getElementById('portal-toast-container');
         if (alertBox && !alertBox.classList.contains('hidden')) {
           dismissPortalAlert();
+          return;
+        }
+        const helpEmail = document.getElementById('help-email-modal');
+        if (helpEmail && !helpEmail.classList.contains('hidden')) {
+          closeModal('help-email-modal');
           return;
         }
         const resendOther = document.getElementById('resend-doc-other-modal');

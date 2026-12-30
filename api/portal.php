@@ -1235,6 +1235,74 @@ try {
         case 'health':
             respond(['ok' => true, 'engine' => 'php-sqlite', 'localhost' => isLocalhostEnv(), 'csrf_token' => getCsrfToken()]);
 
+        case 'send_support_email':
+            if ($method !== 'POST') {
+                respond(['ok' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $currentUser = getAuthenticatedUser($pdo);
+            $body = getJsonBody();
+
+            $senderName = cleanText($body['name'] ?? ($currentUser['name'] ?? ''), 140);
+            $senderEmail = strtolower(cleanText($body['email'] ?? ($currentUser['email'] ?? ''), 160));
+            $senderPhone = cleanText($body['phone'] ?? ($currentUser['phone'] ?? ''), 30);
+            $subject = cleanText($body['subject'] ?? '', 120);
+            $message = cleanText($body['message'] ?? '', 2000);
+
+            if (mb_strlen($senderName) < 2) {
+                respond(['ok' => false, 'error' => 'Introduce tu nombre o razón social.'], 422);
+            }
+            if (!filter_var($senderEmail, FILTER_VALIDATE_EMAIL)) {
+                respond(['ok' => false, 'error' => 'Introduce un correo electrónico válido para poder responderte.'], 422);
+            }
+            if (mb_strlen($subject) < 3) {
+                respond(['ok' => false, 'error' => 'El asunto debe tener al menos 3 caracteres.'], 422);
+            }
+            if (mb_strlen($message) < 10) {
+                respond(['ok' => false, 'error' => 'Escribe tu mensaje con un poco más de detalle (mínimo 10 caracteres).'], 422);
+            }
+
+            // Cooldown anti-spam de 60 segundos por sesión en producción
+            $lastSupportTs = (int) ($_SESSION['portal_last_support_ts'] ?? 0);
+            if (!isLocalhostEnv() && (time() - $lastSupportTs) < 60) {
+                respond(['ok' => false, 'error' => 'Acabas de enviar un mensaje. Espera unos segundos antes de enviar otro.'], 429);
+            }
+            $_SESSION['portal_last_support_ts'] = time();
+
+            $settings = getPortalSettings($pdo);
+            $targetEmail = $settings['contact_email'] ?: PORTAL_ADMIN_EMAIL;
+            $cifInfo = !empty($currentUser['cif']) ? " · CIF/DNI: {$currentUser['cif']}" : '';
+
+            $mailBody = "Hola equipo de Millán Chiclana,\n\n"
+                . "Se ha recibido un nuevo mensaje desde el Centro de Ayuda del Portal de Clientes:\n"
+                . "- Remitente: {$senderName}{$cifInfo}\n"
+                . "- Correo: {$senderEmail}\n"
+                . "- Teléfono: " . ($senderPhone !== '' ? $senderPhone : 'No indicado') . "\n"
+                . "- Asunto: {$subject}\n\n"
+                . "Mensaje:\n{$message}\n\n"
+                . "Accede al portal en: https://millanchiclana.com/portal-clientes\n\n"
+                . "Un saludo,\nMillán Chiclana · Tel. 956 53 61 04";
+
+            sendPortalEmail($targetEmail, "[Ayuda Portal] {$subject} — {$senderName}", $mailBody, $pdo);
+
+            // Notificar también en la campana del Administrador
+            $admins = $pdo->query("SELECT id FROM users WHERE role = 'admin' AND is_active = 1")->fetchAll();
+            $insN = $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, NULL, ?, ?, 0)');
+            foreach ($admins as $adm) {
+                $insN->execute([
+                    (int) $adm['id'],
+                    "Mensaje de ayuda: {$subject}",
+                    "{$senderName} ({$senderEmail}): " . cleanText($message, 160),
+                ]);
+            }
+
+            if ($currentUser) {
+                logActivity($pdo, $currentUser, 'Email de soporte enviado', "Asunto: {$subject} -> {$targetEmail}");
+            }
+            respond([
+                'ok'      => true,
+                'message' => "Tu mensaje se ha enviado correctamente a {$targetEmail}. Te responderemos lo antes posible.",
+            ]);
+
         case 'me':
             $user = getAuthenticatedUser($pdo);
             respond(['ok' => true, 'authenticated' => $user !== null, 'user' => $user, 'csrf_token' => getCsrfToken()]);
