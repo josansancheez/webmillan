@@ -1,1 +1,1 @@
-Añadir apartado en el Centro de Ayuda explicando cómo solicitar cambio de datos de facturación por correo
+Ampliar Centro de Ayuda con los 5 apartados nuevos y separar ayuda pública de login frente a ayuda interna

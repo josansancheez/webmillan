@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261230191429" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261230191429" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261230191429" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261230191429" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261230192647" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261230192647" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261230192647" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261230192647" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261230191429" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261230192647" />
   <style>
     /* Modo Oscuro completo del Portal de Clientes */
     html.portal-dark { color-scheme: dark; }
@@ -2411,22 +2411,69 @@
       </div>
 
       <div id="help-content-body" class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-3">
-        <!-- SECCIÓN CLIENTES -->
-        <div id="help-section-client" class="space-y-2.5">
+        <!-- SECCIÓN VISITANTE (SOLO PANTALLA DE INICIO DE SESIÓN — SIN FUNCIONES INTERNAS) -->
+        <div id="help-section-guest" class="hidden space-y-2.5">
           <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4" open>
             <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
-              <span>1. ¿Cómo entro por primera vez o recupero mi contraseña?</span>
+              <span>1. ¿Cómo entro por primera vez al Portal de Clientes?</span>
               <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
-              <p>Tu cuenta se crea automáticamente cuando emitimos tu primera factura, presupuesto o albarán en Millán Chiclana.</p>
-              <p>Pulsa en <strong>Solicitar Contraseña</strong>, escribe tu correo electrónico y recibirás un <strong>código de verificación de 6 dígitos</strong> (válido 30 minutos). Introdúcelo junto con tu nueva contraseña, acepta la Política de Privacidad y entrarás directamente.</p>
+              <p>Si ya eres cliente de Millán Chiclana, tu cuenta se crea automáticamente con el correo electrónico que nos facilitaste.</p>
+              <p>Pulsa en la pestaña <strong>Solicitar Contraseña</strong>, introduce tu correo y recibirás un <strong>código de verificación de 6 dígitos</strong> (válido durante 30 minutos). Escríbelo junto con la contraseña que elijas, acepta la Política de Privacidad y podrás entrar.</p>
             </div>
           </details>
 
           <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
             <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
-              <span>2. Ver PDFs, descargar documentos y exportar ZIP por trimestre</span>
+              <span>2. No me llega el código o he olvidado mi contraseña</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Revisa tu carpeta de <strong>Spam / Correo no deseado</strong> y comprueba que estás escribiendo exactamente el mismo correo electrónico que nos facilitaste en tienda o almacén.</p>
+              <p>Si necesitas restablecer tu contraseña, usa también la pestaña <strong>Solicitar Contraseña</strong>. Si el sistema indica que tu correo no está registrado, escríbenos o llámanos para darlo de alta.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>3. Me aparece "Cuenta bloqueada durante 15 minutos"</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Por tu seguridad, tras <strong>5 intentos fallidos</strong> de contraseña el acceso se bloquea automáticamente durante 15 minutos.</p>
+              <p>Puedes esperar 15 minutos para volver a intentarlo o solicitar una nueva contraseña desde la pestaña <strong>Solicitar Contraseña</strong>.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>4. ¿Cómo guardar el acceso directo en el móvil?</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p><strong>iPhone (Safari):</strong> pulsa el icono de <em>Compartir</em> (abajo) y elige <strong>Añadir a pantalla de inicio</strong>.</p>
+              <p><strong>Android (Chrome):</strong> pulsa el menú <code>⋮</code> arriba a la derecha y selecciona <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>5. Privacidad y seguridad del acceso (RGPD)</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>El acceso al área privada está protegido mediante contraseña cifrada y sesiones seguras. Solo el titular autenticado puede acceder a su documentación.</p>
+              <p>Para cualquier consulta sobre protección de datos o alta de acceso, puedes escribirnos directamente con el botón inferior.</p>
+            </div>
+          </details>
+        </div>
+
+        <!-- SECCIÓN CLIENTES (SOLO CON SESIÓN INICIADA) -->
+        <div id="help-section-client" class="hidden space-y-2.5">
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4" open>
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>1. Ver PDFs, descargar documentos y exportar ZIP por trimestre</span>
               <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
@@ -2437,7 +2484,7 @@
 
           <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
             <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
-              <span>3. ¿Cómo aceptar, rechazar o consultar un presupuesto o factura?</span>
+              <span>2. ¿Cómo aceptar, rechazar o consultar un presupuesto o factura?</span>
               <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
@@ -2448,19 +2495,18 @@
 
           <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
             <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
-              <span>4. Datos para transferencia, notificaciones y configuración del perfil</span>
+              <span>3. Datos para transferencia, notificaciones y configuración del perfil</span>
               <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
               <p>En facturas pendientes verás el botón <strong>Datos pago</strong> con el IBAN y concepto listos para copiar en 1 clic.</p>
               <p>Desde <strong>Configuración del perfil</strong> puedes activar/desactivar avisos por email, elegir si el email incluye enlace directo al documento, cambiar tu contraseña, activar el <strong>Modo Oscuro</strong> y configurar el <strong>cierre de sesión automático</strong>.</p>
-              <p class="text-amber-800 font-semibold">Recuerda: modificar tus datos en el perfil solo cambia tus datos en la aplicación, no tus datos fiscales de facturación.</p>
             </div>
           </details>
 
           <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
             <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
-              <span>5. ¿Cómo cambiar mis datos fiscales o de facturación?</span>
+              <span>4. ¿Cómo cambiar mis datos fiscales o de facturación?</span>
               <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-2 leading-relaxed">
@@ -2471,6 +2517,51 @@
                   <span>Enviar correo para cambiar datos de facturación &rarr;</span>
                 </button>
               </div>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>5. Instalar el Portal como App en tu móvil (iPhone y Android)</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p><strong>iPhone (Safari):</strong> pulsa el icono de <em>Compartir</em> en la barra inferior y elige <strong>Añadir a pantalla de inicio</strong>.</p>
+              <p><strong>Android (Chrome):</strong> pulsa el botón <strong>Instalar App</strong> de la cabecera (si aparece) o el menú <code>⋮</code> → <strong>Instalar aplicación</strong>.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>6. Qué significa cada tipo de documento y estado</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p><strong>Tipos:</strong> <em>Factura</em> (documento fiscal definitivo), <em>Factura Proforma</em> (borrador previo al pago sin validez contable), <em>Factura Rectificativa / Nota de Abono</em> (corrección o devolución), <em>Presupuesto</em> (valoración previa aceptable), <em>Albarán</em> (justificante de entrega de material) y <em>Pedido</em>.</p>
+              <p><strong>Estados:</strong> <em>Pendiente</em> (a la espera de pago o respuesta), <em>Pagada</em> (cobro confirmado), <em>Aceptado</em> (presupuesto confirmado), <em>Entregado</em> (material servido), <em>En revisión</em> y <em>Rechazado</em>.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>7. Solución de problemas frecuentes</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p><strong>No me llega un aviso o código al email:</strong> revisa la carpeta de <em>Spam</em> y verifica en <em>Configuración del perfil</em> que tienes activados los avisos por correo.</p>
+              <p><strong>El visor PDF no carga en mi móvil:</strong> algunos navegadores móviles bloquean PDFs incrustados; pulsa el botón <strong>Descargar</strong> para abrirlo directamente con tu lector de PDF.</p>
+              <p><strong>Bloqueo temporal (15 min):</strong> ocurre tras 5 contraseñas incorrectas por seguridad; espera 15 minutos o usa <em>Solicitar Contraseña</em>.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>8. Privacidad y seguridad de tus documentos (RGPD)</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Todos tus PDFs se almacenan de forma privada y solo pueden descargarse con tu sesión iniciada (ningún otro cliente puede acceder a tus archivos).</p>
+              <p>Puedes configurar el <strong>cierre de sesión automático</strong> en tu perfil y ejercer tus derechos de acceso, rectificación o supresión escribiéndonos a través del botón inferior.</p>
             </div>
           </details>
         </div>
@@ -2518,6 +2609,17 @@
             <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
               <p>Los documentos eliminados pasan a la <strong>Papelera durante 14 días</strong> donde el Administrador puede restaurarlos en 1 clic.</p>
               <p>En <strong>Empleados</strong> el Administrador gestiona el equipo y decide quién puede ver <strong>Estadísticas</strong>. En <strong>Actividad / Auditoría</strong> se configura la retención automática y limpieza, y en <strong>Ajustes</strong> puedes descargar una <strong>Copia de Seguridad (.ZIP)</strong> completa para Arsys.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>5. Mantenimiento en Arsys y qué hacer si el OCR no lee un PDF</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p><strong>Si el OCR no detecta un documento escaneado:</strong> simplemente selecciona el cliente con el buscador por CIF o nombre y completa manualmente el nº de documento, fecha e importe.</p>
+              <p><strong>Rutina recomendada en Arsys:</strong> descarga una <strong>Copia de Seguridad (.ZIP)</strong> desde <em>Ajustes</em> al menos una vez al mes (guarda <code>portal_docs.sqlite</code> y todos los PDFs), revisa semanalmente <em>Consultas sin responder</em> y configura el <strong>SMTP de Arsys</strong> (<code>smtp.servidoresdns.net</code>, puerto 587 STARTTLS) para que los correos nunca caigan en spam.</p>
             </div>
           </details>
         </div>
@@ -2626,10 +2728,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261230191429"></script>
+  <script src="assets/js/geo-data.js?v=20261230192647"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261230191429"></script>
-  <script src="assets/js/portal.js?v=20261230191429"></script>
+  <script src="assets/js/main.js?v=20261230192647"></script>
+  <script src="assets/js/portal.js?v=20261230192647"></script>
 </body>
 </html>

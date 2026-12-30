@@ -3614,11 +3614,11 @@
       window.location.href = `${API_URL}?action=admin_download_backup`;
     });
 
-    // Centro de Ayuda interactivo (adaptado por rol + buscador interno)
+    // Centro de Ayuda interactivo (3 vistas separadas: Visitante en login, Cliente y Equipo Millán)
     const switchHelpTab = (tab) => {
-      const isStaffTab = tab === 'staff';
-      document.getElementById('help-section-staff')?.classList.toggle('hidden', !isStaffTab);
-      document.getElementById('help-section-client')?.classList.toggle('hidden', isStaffTab);
+      document.getElementById('help-section-guest')?.classList.toggle('hidden', tab !== 'guest');
+      document.getElementById('help-section-client')?.classList.toggle('hidden', tab !== 'client');
+      document.getElementById('help-section-staff')?.classList.toggle('hidden', tab !== 'staff');
       document.querySelectorAll('#help-tabs-bar button[data-help-tab]').forEach((b) => {
         const active = b.getAttribute('data-help-tab') === tab;
         b.className = active
@@ -3628,9 +3628,9 @@
     };
     const filterHelpItems = () => {
       const q = normalizeSearchText(document.getElementById('help-search-input')?.value || '');
-      const activeSection = !document.getElementById('help-section-staff')?.classList.contains('hidden')
-        ? document.getElementById('help-section-staff')
-        : document.getElementById('help-section-client');
+      const activeSection = ['help-section-guest', 'help-section-staff', 'help-section-client']
+        .map((id) => document.getElementById(id))
+        .find((el) => el && !el.classList.contains('hidden'));
       let shown = 0;
       activeSection?.querySelectorAll('.help-item').forEach((det) => {
         const match = !q || normalizeSearchText(det.textContent || '').includes(q);
@@ -3641,11 +3641,20 @@
       document.getElementById('help-no-results')?.classList.toggle('hidden', shown > 0);
     };
     document.getElementById('btn-open-help')?.addEventListener('click', () => {
+      const isLoggedIn = Boolean(state.user);
       const isStaff = isStaffUser();
       document.getElementById('help-tabs-bar')?.classList.toggle('hidden', !isStaff);
       const searchEl = document.getElementById('help-search-input');
-      if (searchEl) searchEl.value = '';
-      switchHelpTab(isStaff ? 'staff' : 'client');
+      if (searchEl) {
+        searchEl.value = '';
+        searchEl.placeholder = isLoggedIn
+          ? 'Buscar en la ayuda (ej. ZIP, presupuesto, facturación, móvil, papelera)...'
+          : 'Buscar ayuda de acceso (ej. contraseña, código, bloqueo, móvil)...';
+      }
+      document.getElementById('help-modal-title').textContent = isLoggedIn
+        ? 'Centro de Ayuda — Portal de Clientes'
+        : 'Ayuda de Acceso — Portal de Clientes';
+      switchHelpTab(!isLoggedIn ? 'guest' : (isStaff ? 'staff' : 'client'));
       filterHelpItems();
       openModal('help-modal');
     });
