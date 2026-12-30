@@ -3659,7 +3659,7 @@
     document.getElementById('help-modal')?.addEventListener('click', (e) => {
       if (e.target.id === 'help-modal') closeModal('help-modal');
     });
-    document.getElementById('btn-open-help-email')?.addEventListener('click', () => {
+    const openHelpEmailModal = (presetSubject = '') => {
       document.getElementById('help-email-form').reset();
       document.getElementById('help-email-error').classList.add('hidden');
       if (state.user) {
@@ -3667,13 +3667,20 @@
         document.getElementById('help-email-from').value = state.user.email || '';
         document.getElementById('help-email-phone').value = state.user.phone || '';
       }
+      if (presetSubject) {
+        document.getElementById('help-email-subject').value = presetSubject;
+      }
       openModal('help-email-modal');
       setTimeout(() => {
-        const focusEl = state.user
-          ? document.getElementById('help-email-subject')
-          : document.getElementById('help-email-name');
+        const focusEl = presetSubject
+          ? document.getElementById('help-email-message')
+          : (state.user ? document.getElementById('help-email-subject') : document.getElementById('help-email-name'));
         focusEl?.focus();
       }, 40);
+    };
+    document.getElementById('btn-open-help-email')?.addEventListener('click', () => openHelpEmailModal(''));
+    document.querySelectorAll('[data-open-help-email-subject]').forEach((btn) => {
+      btn.addEventListener('click', () => openHelpEmailModal(btn.getAttribute('data-open-help-email-subject') || ''));
     });
     document.getElementById('help-email-form')?.addEventListener('submit', (e) => {
       e.preventDefault();

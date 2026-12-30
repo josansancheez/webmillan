@@ -1,1 +1,1 @@
-Añadir modal de envío directo de email de soporte a millan@millanchiclana.com desde el Centro de Ayuda
+Añadir apartado en el Centro de Ayuda explicando cómo solicitar cambio de datos de facturación por correo
