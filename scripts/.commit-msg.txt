@@ -1,1 +1,1 @@
-Corregir fallos detectados en pruebas QA/seguridad: bloqueo acciones en papelera, anti-CRLF email, aviso duplicado en papelera y SMTP en consultas
+Añadir Centro de Ayuda interactivo en el header adaptado por rol con buscador instantáneo

@@ -16,10 +16,10 @@
   <meta name="apple-mobile-web-app-title" content="Millán Clientes" />
   <link rel="manifest" href="portal-manifest.json" />
   <meta name="google-site-verification" content="up6_0oLfwvQNJWsLQT4vfPjAtW0gvHixhDYx3h9A61A" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261230155942" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261230155942" />
-  <link rel="shortcut icon" href="favicon.ico?v=20261230155942" />
-  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261230155942" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261230160124" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon.png?v=20261230160124" />
+  <link rel="shortcut icon" href="favicon.ico?v=20261230160124" />
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261230160124" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,7 +52,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261230155942" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261230160124" />
   <style>
     /* Modo Oscuro completo del Portal de Clientes */
     html.portal-dark { color-scheme: dark; }
@@ -227,7 +227,8 @@
     html.portal-dark #admin-tabs-bar button.bg-\[\#111111\],
     html.portal-dark #client-tabs-bar button.bg-\[\#111111\],
     html.portal-dark #doc-type-pills button.bg-\[\#111111\],
-    html.portal-dark #admin-inquiry-filter-pills button.bg-\[\#111111\] {
+    html.portal-dark #admin-inquiry-filter-pills button.bg-\[\#111111\],
+    html.portal-dark #help-tabs-bar button.bg-\[\#111111\] {
       background-color: #FAFAFA !important;
       color: #111111 !important;
     }
@@ -290,6 +291,20 @@
           <button id="btn-install-pwa" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold text-[#111111] bg-[#EDEDEF] hover:bg-[#E4E4E7] border border-[#D4D4D8] cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
             <span class="hidden sm:inline">Instalar App</span>
+          </button>
+
+          <!-- Botón Centro de Ayuda (siempre accesible) -->
+          <button
+            id="btn-open-help"
+            type="button"
+            aria-label="Abrir centro de ayuda"
+            title="Centro de Ayuda"
+            class="inline-flex items-center gap-1.5 h-11 px-3 rounded-xl bg-white border border-[#D1D5DB] hover:border-[#111111] text-[#18181B] text-xs font-extrabold transition-colors cursor-pointer"
+          >
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span class="hidden sm:inline">Ayuda</span>
           </button>
 
           <!-- Campana de Notificaciones (solo visible con sesión iniciada) -->
@@ -2367,6 +2382,157 @@
     </div>
   </div>
 
+  <!-- MODAL: CENTRO DE AYUDA INTERACTIVO -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-[#E5E7EB] overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-[#111111] text-white flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 id="help-modal-title" class="text-base sm:text-lg font-extrabold">Centro de Ayuda — Portal de Clientes</h3>
+          <p class="text-xs text-gray-300">Guías rápidas paso a paso sobre cómo utilizar todas las funciones.</p>
+        </div>
+        <button type="button" data-close-modal="help-modal" aria-label="Cerrar ayuda" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-3.5 border-b border-[#E5E7EB] bg-[#F9FAFB] space-y-3 shrink-0">
+        <div class="relative">
+          <svg class="w-4 h-4 text-[#71717A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="help-search-input" type="search" placeholder="Buscar en la ayuda (ej. contraseña, ZIP, presupuesto, papelera, OCR)..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-[#D1D5DB] bg-white focus:border-[#111111] focus:outline-none text-xs sm:text-sm" />
+        </div>
+        <div id="help-tabs-bar" class="hidden flex items-center gap-2">
+          <button type="button" data-help-tab="staff" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#111111] text-white cursor-pointer">
+            Guía Equipo Millán (Backoffice)
+          </button>
+          <button type="button" data-help-tab="client" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#EDEDEF] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer">
+            Guía para Clientes
+          </button>
+        </div>
+      </div>
+
+      <div id="help-content-body" class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-3">
+        <!-- SECCIÓN CLIENTES -->
+        <div id="help-section-client" class="space-y-2.5">
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4" open>
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>1. ¿Cómo entro por primera vez o recupero mi contraseña?</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Tu cuenta se crea automáticamente cuando emitimos tu primera factura, presupuesto o albarán en Millán Chiclana.</p>
+              <p>Pulsa en <strong>Solicitar Contraseña</strong>, escribe tu correo electrónico y recibirás un <strong>código de verificación de 6 dígitos</strong> (válido 30 minutos). Introdúcelo junto con tu nueva contraseña, acepta la Política de Privacidad y entrarás directamente.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>2. Ver PDFs, descargar documentos y exportar ZIP por trimestre</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Todos tus archivos están ordenados por <strong>Mes y Año</strong>. Puedes filtrar por tipo (Facturas, Proformas, Rectificativas, Presupuestos, Albaranes, Pedidos, Abonos), año, mes, sede o estado.</p>
+              <p>Pulsa el <strong>icono rojo de PDF</strong> para abrir el visor integrado, <strong>Descargar</strong> para guardarlo individualmente, o <strong>Descargar ZIP</strong> para bajar todas tus facturas de un trimestre o año en un solo archivo con resumen Excel (.csv).</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>3. ¿Cómo aceptar, rechazar o consultar un presupuesto o factura?</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Por seguridad, antes de aceptar o rechazar un presupuesto debes <strong>abrirlo primero en PDF</strong> para revisar su contenido.</p>
+              <p>Después podrás pulsar <strong>✓ Aceptar</strong> (con confirmación previa) o <strong>Rechazar / Modificar</strong> indicando los cambios deseados. También tienes el botón <strong>Consultar</strong> en cualquier documento para escribirnos y ver nuestras respuestas en <em>Mis Consultas y Respuestas</em>.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>4. Datos para transferencia, notificaciones y configuración del perfil</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>En facturas pendientes verás el botón <strong>Datos pago</strong> con el IBAN y concepto listos para copiar en 1 clic.</p>
+              <p>Desde <strong>Configuración del perfil</strong> puedes activar/desactivar avisos por email, elegir si el email incluye enlace directo al documento, cambiar tu contraseña, activar el <strong>Modo Oscuro</strong> y configurar el <strong>cierre de sesión automático</strong>.</p>
+              <p class="text-amber-800 font-semibold">Recuerda: modificar tus datos en el perfil solo cambia tus datos en la aplicación, no tus datos fiscales de facturación.</p>
+            </div>
+          </details>
+        </div>
+
+        <!-- SECCIÓN EQUIPO MILLÁN (ADMIN / EMPLEADO) -->
+        <div id="help-section-staff" class="hidden space-y-2.5">
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4" open>
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>1. Subir PDF individual (con lectura OCR) y Subida Masiva (Lote)</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Al arrastrar una factura de Millán al recuadro de PDF, el sistema lee automáticamente el <strong>nº de documento, fecha, CIF/DNI, cliente, importe y forma de pago</strong> (incluso si el PDF es escaneado/imagen).</p>
+              <p>Si el cliente ya existe lo selecciona solo; si no, precarga <em>Crear cliente nuevo</em> (faltando solo su correo). Con <strong>Subida Masiva (Lote)</strong> puedes subir hasta 50 PDFs de golpe.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>2. Buscador de clientes, duplicados, exportación CSV y notas internas</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Al elegir cliente se abre un <strong>modal buscador instantáneo</strong> por nombre, CIF/DNI, código o email (pulsa Enter si queda 1 resultado). El sistema bloquea automáticamente duplicados por CIF/DNI o email.</p>
+              <p>En <strong>Clientes Registrados</strong> puedes descargar el listado filtrado con <strong>Exportar CSV</strong>. Las <strong>Notas internas privadas</strong> en clientes y documentos solo son visibles para el equipo de Millán, nunca para el cliente.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>3. Reenviar por email, Aviso Masivo y Vencimientos</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>El icono de <strong>sobre</strong> en cada documento permite reenviarlo al correo del cliente o a otra dirección puntual (p. ej. su gestoría).</p>
+              <p>El botón <strong>Aviso Masivo</strong> envía comunicados (cierres, festivos, horarios) a la campana y al email de todos los clientes o por segmento. Si activas la <strong>fecha de vencimiento</strong> en una factura, al vencerse aparecerá el botón rápido <strong>Recordar</strong>.</p>
+            </div>
+          </details>
+
+          <details class="help-item group rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <summary class="font-extrabold text-sm text-[#111111] cursor-pointer list-none flex items-center justify-between gap-2">
+              <span>4. Papelera (14 días), Empleados, Estadísticas, Auditoría y Backup</span>
+              <span class="text-xs text-[#71717A] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-2.5 text-xs sm:text-sm text-[#3F3F46] space-y-1.5 leading-relaxed">
+              <p>Los documentos eliminados pasan a la <strong>Papelera durante 14 días</strong> donde el Administrador puede restaurarlos en 1 clic.</p>
+              <p>En <strong>Empleados</strong> el Administrador gestiona el equipo y decide quién puede ver <strong>Estadísticas</strong>. En <strong>Actividad / Auditoría</strong> se configura la retención automática y limpieza, y en <strong>Ajustes</strong> puedes descargar una <strong>Copia de Seguridad (.ZIP)</strong> completa para Arsys.</p>
+            </div>
+          </details>
+        </div>
+
+        <p id="help-no-results" class="hidden py-6 text-center text-xs text-[#71717A]">No encontramos ningún apartado de ayuda con esa búsqueda.</p>
+
+        <!-- Bloque de soporte directo -->
+        <div class="mt-4 p-4 rounded-2xl bg-[#111111] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-extrabold uppercase tracking-wider text-gray-300">¿Necesitas ayuda personalizada?</p>
+            <p class="text-xs text-gray-200 mt-0.5">Pol. Ind. Pelagatos · Exposición (N23) y Almacén (N16) · Chiclana</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="tel:956536104" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-[#111111] hover:bg-gray-200 transition-colors">
+              Tel. 956 53 61 04
+            </a>
+            <a href="mailto:millan@millanchiclana.com" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white transition-colors">
+              Escribir email
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end shrink-0">
+        <button type="button" data-close-modal="help-modal" class="px-5 py-2 rounded-xl text-xs font-extrabold btn-primary-green cursor-pointer">
+          Entendido
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL CONFIRMAR CIERRE DE SESIÓN -->
   <div id="logout-confirm-modal" class="hidden fixed inset-0 z-[60] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="logout-confirm-title">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E5E7EB]">
@@ -2397,10 +2563,10 @@
   </footer>
 
   <!-- Datos geográficos (Países, Provincias y Poblaciones) + PDF.js + Tesseract.js + Modal QR Teléfono -->
-  <script src="assets/js/geo-data.js?v=20261230155942"></script>
+  <script src="assets/js/geo-data.js?v=20261230160124"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="assets/js/main.js?v=20261230155942"></script>
-  <script src="assets/js/portal.js?v=20261230155942"></script>
+  <script src="assets/js/main.js?v=20261230160124"></script>
+  <script src="assets/js/portal.js?v=20261230160124"></script>
 </body>
 </html>

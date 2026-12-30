@@ -450,7 +450,7 @@
     'pdf-viewer-modal', 'admin-doc-modal', 'admin-client-modal', 'admin-staff-modal',
     'admin-staff-password-modal', 'audit-retention-modal', 'broadcast-modal',
     'resend-doc-modal', 'resend-doc-other-modal', 'trash-modal', 'logout-confirm-modal',
-    'quote-must-view-modal', 'quote-accept-confirm-modal',
+    'quote-must-view-modal', 'quote-accept-confirm-modal', 'help-modal',
     'batch-upload-modal', 'zip-modal', 'reject-quote-modal', 'bank-transfer-modal',
     'inquiry-modal', 'profile-modal', 'change-password-modal', 'delete-modal',
     'client-picker-modal',
@@ -3612,6 +3612,52 @@
     document.getElementById('btn-download-backup')?.addEventListener('click', () => {
       showToast('Generando copia de seguridad completa (.ZIP)...');
       window.location.href = `${API_URL}?action=admin_download_backup`;
+    });
+
+    // Centro de Ayuda interactivo (adaptado por rol + buscador interno)
+    const switchHelpTab = (tab) => {
+      const isStaffTab = tab === 'staff';
+      document.getElementById('help-section-staff')?.classList.toggle('hidden', !isStaffTab);
+      document.getElementById('help-section-client')?.classList.toggle('hidden', isStaffTab);
+      document.querySelectorAll('#help-tabs-bar button[data-help-tab]').forEach((b) => {
+        const active = b.getAttribute('data-help-tab') === tab;
+        b.className = active
+          ? 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#111111] text-white cursor-pointer'
+          : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#EDEDEF] text-[#3F3F46] hover:bg-[#E4E4E7] cursor-pointer';
+      });
+    };
+    const filterHelpItems = () => {
+      const q = normalizeSearchText(document.getElementById('help-search-input')?.value || '');
+      const activeSection = !document.getElementById('help-section-staff')?.classList.contains('hidden')
+        ? document.getElementById('help-section-staff')
+        : document.getElementById('help-section-client');
+      let shown = 0;
+      activeSection?.querySelectorAll('.help-item').forEach((det) => {
+        const match = !q || normalizeSearchText(det.textContent || '').includes(q);
+        det.classList.toggle('hidden', !match);
+        if (match && q) det.open = true;
+        if (match) shown++;
+      });
+      document.getElementById('help-no-results')?.classList.toggle('hidden', shown > 0);
+    };
+    document.getElementById('btn-open-help')?.addEventListener('click', () => {
+      const isStaff = isStaffUser();
+      document.getElementById('help-tabs-bar')?.classList.toggle('hidden', !isStaff);
+      const searchEl = document.getElementById('help-search-input');
+      if (searchEl) searchEl.value = '';
+      switchHelpTab(isStaff ? 'staff' : 'client');
+      filterHelpItems();
+      openModal('help-modal');
+    });
+    document.querySelectorAll('#help-tabs-bar button[data-help-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchHelpTab(btn.getAttribute('data-help-tab'));
+        filterHelpItems();
+      });
+    });
+    document.getElementById('help-search-input')?.addEventListener('input', filterHelpItems);
+    document.getElementById('help-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'help-modal') closeModal('help-modal');
     });
 
     // Modal aviso "ver presupuesto antes" + Modal confirmación de aceptación
