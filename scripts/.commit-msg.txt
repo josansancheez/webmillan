@@ -1,1 +1,1 @@
-Corregir contraste completo del Modo Oscuro: hovers en tablas, Aviso Masivo, badges, botones semánticos y gráficos
+Mostrar fecha y hora en tiempo real (dd/mm/aaaa - hh:mm:ss) en la barra superior del portal

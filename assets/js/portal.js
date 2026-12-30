@@ -2459,8 +2459,27 @@
     }
   }
 
+  function startLiveClock() {
+    const el = document.getElementById('portal-live-clock');
+    if (!el) return;
+    const pad = (n) => String(n).padStart(2, '0');
+    const tick = () => {
+      const now = new Date();
+      const dd = pad(now.getDate());
+      const mm = pad(now.getMonth() + 1);
+      const yyyy = now.getFullYear();
+      const hh = pad(now.getHours());
+      const mi = pad(now.getMinutes());
+      const ss = pad(now.getSeconds());
+      el.textContent = `${dd}/${mm}/${yyyy} - ${hh}:${mi}:${ss}`;
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+
   function bindEvents() {
     document.getElementById('portal-year').textContent = String(new Date().getFullYear());
+    startLiveClock();
 
     // Tabs Login / Solicitar Contraseña
     document.getElementById('tab-btn-login').addEventListener('click', () => switchAuthTab('login'));
