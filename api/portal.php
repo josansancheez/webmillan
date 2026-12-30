@@ -421,12 +421,14 @@ function buildMultipartEmail(string $bodyText, string $bodyHtml): array
  */
 function sendViaSmtp(array $cfg, string $to, string $subject, string $bodyText, string $bodyHtml = ''): bool
 {
+    $to = trim(str_replace(["\r", "\n"], '', $to));
+    $subject = trim(str_replace(["\r", "\n"], ' ', $subject));
     $host = trim((string) ($cfg['smtp_host'] ?? ''));
     $port = (int) ($cfg['smtp_port'] ?? 587);
     $user = trim((string) ($cfg['smtp_user'] ?? ''));
     $pass = (string) ($cfg['smtp_pass'] ?? '');
     $enc  = strtolower(trim((string) ($cfg['smtp_encryption'] ?? 'tls')));
-    $from = trim((string) ($cfg['mail_from'] ?? PORTAL_FROM_EMAIL)) ?: PORTAL_FROM_EMAIL;
+    $from = trim(str_replace(["\r", "\n"], '', (string) ($cfg['mail_from'] ?? PORTAL_FROM_EMAIL))) ?: PORTAL_FROM_EMAIL;
 
     if ($host === '' || $port <= 0) {
         return false;
@@ -584,6 +586,11 @@ function sendPortalEmail(string $to, string $subject, string $bodyText, ?PDO $pd
     if (isLocalhostEnv()) {
         return false;
     }
+    $to = trim(str_replace(["\r", "\n"], '', $to));
+    $subject = trim(str_replace(["\r", "\n"], ' ', $subject));
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
     $bodyHtml = buildCorporateEmailHtml($subject, $bodyText);
     $cfg = $pdo ? getPortalSettings($pdo) : [];
     if (($cfg['mail_mode'] ?? 'native') === 'smtp' && !empty($cfg['smtp_host'])) {
@@ -591,8 +598,8 @@ function sendPortalEmail(string $to, string $subject, string $bodyText, ?PDO $pd
             return true;
         }
     }
-    $from = !empty($cfg['mail_from']) ? $cfg['mail_from'] : PORTAL_FROM_EMAIL;
-    $replyTo = !empty($cfg['contact_email']) ? $cfg['contact_email'] : PORTAL_ADMIN_EMAIL;
+    $from = trim(str_replace(["\r", "\n"], '', !empty($cfg['mail_from']) ? (string) $cfg['mail_from'] : PORTAL_FROM_EMAIL));
+    $replyTo = trim(str_replace(["\r", "\n"], '', !empty($cfg['contact_email']) ? (string) $cfg['contact_email'] : PORTAL_ADMIN_EMAIL));
     [$boundary, $mimePayload] = buildMultipartEmail($bodyText, $bodyHtml);
     $headers = [
         'From: Millán Chiclana <' . $from . '>',
@@ -1920,7 +1927,7 @@ try {
             $body = getJsonBody();
             $docId = (int) ($body['document_id'] ?? 0);
 
-            $stmt = $pdo->prepare('SELECT * FROM documents WHERE id = ?');
+            $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND deleted_at = ''");
             $stmt->execute([$docId]);
             $doc = $stmt->fetch();
             if (!$doc || ($user['role'] !== 'admin' && (int) $doc['user_id'] !== (int) $user['id'])) {
@@ -1971,7 +1978,7 @@ try {
                 respond(['ok' => false, 'error' => 'Indica el motivo o los cambios solicitados (mínimo 5 caracteres).'], 422);
             }
 
-            $stmt = $pdo->prepare('SELECT * FROM documents WHERE id = ?');
+            $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND deleted_at = ''");
             $stmt->execute([$docId]);
             $doc = $stmt->fetch();
             if (!$doc || ($user['role'] !== 'admin' && (int) $doc['user_id'] !== (int) $user['id'])) {
@@ -2030,7 +2037,7 @@ try {
                 respond(['ok' => false, 'error' => 'Escribe tu consulta (mínimo 5 caracteres).'], 422);
             }
 
-            $stmt = $pdo->prepare('SELECT * FROM documents WHERE id = ?');
+            $stmt = $pdo->prepare("SELECT * FROM documents WHERE id = ? AND deleted_at = ''");
             $stmt->execute([$docId]);
             $doc = $stmt->fetch();
             if (!$doc || ($user['role'] !== 'admin' && (int) $doc['user_id'] !== (int) $user['id'])) {
@@ -2040,21 +2047,23 @@ try {
             $pdo->prepare('INSERT INTO document_inquiries (document_id, user_id, message) VALUES (?, ?, ?)')
                 ->execute([$docId, (int) $user['id'], $message]);
 
-            $admins = $pdo->query("SELECT id FROM users WHERE role = 'admin'")->fetchAll();
+            $staffMembers = $pdo->query("SELECT id FROM users WHERE role IN ('admin', 'empleado') AND is_active = 1")->fetchAll();
             $insNotif = $pdo->prepare('INSERT INTO notifications (user_id, document_id, title, message, is_read) VALUES (?, ?, ?, ?, 0)');
-            foreach ($admins as $adm) {
+            foreach ($staffMembers as $stf) {
                 $insNotif->execute([
-                    (int) $adm['id'],
+                    (int) $stf['id'],
                     $docId,
                     'Consulta sobre ' . $doc['doc_number'],
                     $user['name'] . ': ' . cleanText($message, 160),
                 ]);
             }
 
+            $settings = getPortalSettings($pdo);
             sendPortalEmail(
-                PORTAL_ADMIN_EMAIL,
+                $settings['contact_email'] ?: PORTAL_ADMIN_EMAIL,
                 'Consulta de cliente sobre ' . $doc['doc_number'],
-                "Cliente: {$user['name']} ({$user['email']})\nDocumento: {$doc['doc_number']} — {$doc['title']}\n\nConsulta:\n{$message}"
+                "Cliente: {$user['name']} ({$user['email']})\nDocumento: {$doc['doc_number']} — {$doc['title']}\n\nConsulta:\n{$message}",
+                $pdo
             );
 
             respond(['ok' => true, 'message' => 'Consulta enviada al equipo de Millán Chiclana. Te responderemos lo antes posible.']);
@@ -2359,10 +2368,14 @@ try {
             if ($docNumber === '') {
                 respond(['ok' => false, 'error' => 'El número de documento es obligatorio.'], 422);
             }
-            $dup = $pdo->prepare('SELECT COUNT(*) FROM documents WHERE doc_number = ?');
+            $dup = $pdo->prepare('SELECT deleted_at FROM documents WHERE doc_number = ? LIMIT 1');
             $dup->execute([$docNumber]);
-            if ((int) $dup->fetchColumn() > 0) {
-                respond(['ok' => false, 'error' => "Ya existe un documento con el número {$docNumber}."], 409);
+            if ($dupRow = $dup->fetch()) {
+                $inTrash = !empty($dupRow['deleted_at']);
+                $errMsg = $inTrash
+                    ? "Ya existe un documento con el número {$docNumber} en la Papelera. Restáuralo o vacíala antes de reutilizar ese número."
+                    : "Ya existe un documento con el número {$docNumber}.";
+                respond(['ok' => false, 'error' => $errMsg], 409);
             }
 
             $sede = cleanText($_POST['sede'] ?? 'Sede Exposición (N23)', 60);

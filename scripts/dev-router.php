@@ -8,7 +8,8 @@ $root = dirname(__DIR__);
 $fullPath = $root . $uriPath;
 
 // 0. Bloquear acceso directo a directorios y archivos sensibles (emulando .htaccess en local)
-if (preg_match('#^/(\.git|data|scripts)(/|$)#i', $uriPath)
+if (str_contains($uriPath, '..')
+    || preg_match('#^/(\.git|data|scripts)(/|$)#i', $uriPath)
     || preg_match('#^/(AGENTS\.md|\.env|package(-lock)?\.json)$#i', $uriPath)
     || preg_match('#\.(sqlite|sqlite3|db|log|bak|sql)$#i', $uriPath)) {
     http_response_code(403);
@@ -38,4 +39,7 @@ if ($uriPath === '/' && is_file($root . '/index.html')) {
     return true;
 }
 
-return false;
+http_response_code(404);
+header('Content-Type: text/plain; charset=utf-8');
+echo '404 Not Found';
+return true;

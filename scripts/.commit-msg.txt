@@ -1,1 +1,1 @@
-Mostrar fecha y hora en tiempo real (dd/mm/aaaa - hh:mm:ss) en la barra superior del portal
+Corregir fallos detectados en pruebas QA/seguridad: bloqueo acciones en papelera, anti-CRLF email, aviso duplicado en papelera y SMTP en consultas
