@@ -1,1 +1,1 @@
-Ampliar Centro de Ayuda con los 5 apartados nuevos y separar ayuda pública de login frente a ayuda interna
+Actualizar README.md con documentación completa del Portal de Clientes, Backoffice, seguridad, SQLite y despliegue en Arsys
